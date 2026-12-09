@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Paperleaf</string>
+    <string name="app_tagline">Offline PDF reader and editor</string>
+
+    <!-- Navigation & Common -->
+    <string name="nav_back">Navigate back</string>
+    <string name="action_open_pdf">Open PDF</string>
+    <string name="action_open_sample_pdf">Open sample PDF</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_tools">PDF tools</string>
+    <string name="action_search">Search document</string>
+    <string name="action_bookmark_add">Bookmark page</string>
+    <string name="action_bookmark_remove">Remove page bookmark</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_share">Share</string>
+    <string name="action_save_copy">Save as copy</string>
+    <string name="action_remove_recent">Remove from recents</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+    <string name="action_discard">Discard changes</string>
+    <string name="action_keep_editing">Keep editing</string>
+
+    <!-- Home -->
+    <string name="home_recent_section">Recent documents</string>
+    <string name="home_empty_title">No recent PDFs</string>
+    <string name="home_empty_body">Open any PDF from your device storage. Paperleaf works completely offline with no account required.</string>
+    <string name="home_pruned_notice">Removed %1$d inaccessible recent document(s).</string>
+    <string name="home_page_progress">Page %1$d</string>
+    <string name="home_page_progress_total">Page %1$d of %2$d</string>
+
+    <!-- Viewer -->
+    <string name="viewer_loading">Opening document…</string>
+    <string name="viewer_page_indicator">%1$d / %2$d</string>
+    <string name="viewer_page_indicator_cd">Current page %1$d of %2$d. Double tap to jump to a page.</string>
+    <string name="viewer_jump_to_page_title">Go to page</string>
+    <string name="viewer_jump_to_page_hint">Page number (1–%1$d)</string>
+    <string name="viewer_thumbnails">Pages &amp; thumbnails</string>
+    <string name="viewer_bookmarks_and_outline">Bookmarks &amp; outline</string>
+    <string name="viewer_tab_outline">Outline</string>
+    <string name="viewer_tab_bookmarks">Bookmarks</string>
+    <string name="viewer_outline_empty">This document does not expose a table of contents.</string>
+    <string name="viewer_bookmarks_empty">No bookmarks yet. Tap the bookmark icon while reading to mark important pages.</string>
+    <string name="viewer_add_bookmark_title">Add bookmark</string>
+    <string name="viewer_bookmark_label_hint">Optional note for page %1$d</string>
+    <string name="viewer_search_hint">Find in document</string>
+    <string name="viewer_search_no_matches">No matches</string>
+    <string name="viewer_search_matches">%1$d / %2$d</string>
+    <string name="viewer_search_prev">Previous match</string>
+    <string name="viewer_search_next">Next match</string>
+    <string name="viewer_search_unsupported">Text search requires the AndroidX PDF system component on Android 12 or newer.</string>
+
+    <!-- Editing & Save -->
+    <string name="editor_annotate">Annotate</string>
+    <string name="editor_done">Done</string>
+    <string name="editor_pen">Pen</string>
+    <string name="editor_highlighter">Highlighter</string>
+    <string name="editor_eraser">Eraser</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_unsaved_title">Unsaved changes</string>
+    <string name="editor_unsaved_body">Save your annotations as a new copy before closing so your original PDF remains preserved.</string>
+    <string name="editor_unsupported_message">Annotation editing requires a newer Android system component (Android 12+ with SDK Extension 13+).</string>
+    <string name="editor_saving">Validating and saving PDF copy…</string>
+    <string name="editor_save_success">Saved copy verified and written successfully.</string>
+
+    <!-- Password -->
+    <string name="password_dialog_title">Password required</string>
+    <string name="password_dialog_body">Enter the password to unlock this PDF. Paperleaf never stores or logs passwords.</string>
+    <string name="password_dialog_label">Document password</string>
+    <string name="password_dialog_wrong">Incorrect password. Please try again.</string>
+
+    <!-- Categorized Errors -->
+    <string name="error_corrupt_title">Unable to read PDF</string>
+    <string name="error_corrupt_body">This file appears to be damaged or is not a valid PDF document.</string>
+    <string name="error_unsupported_title">Unsupported PDF</string>
+    <string name="error_unsupported_body">This document uses features not supported on this device.</string>
+    <string name="error_permission_lost_title">Access expired</string>
+    <string name="error_permission_lost_body">Permission to read this file was revoked. Open it again using the document picker.</string>
+    <string name="error_file_missing_title">File not found</string>
+    <string name="error_file_missing_body">This document may have been moved, renamed, or deleted.</string>
+    <string name="error_write_failed_title">Could not save copy</string>
+    <string name="error_write_failed_body">The destination could not be written or verified. Your original PDF was not modified.</string>
+    <string name="error_oom_title">Memory limit reached</string>
+    <string name="error_oom_body">Paperleaf stopped rendering to prevent an out-of-memory crash. Try closing other apps or zooming out.</string>
+
+    <!-- Tools -->
+    <string name="tools_title">PDF tools</string>
+    <string name="tools_available_section">Available operations</string>
+    <string name="tools_capabilities_section">Device engine &amp; capabilities</string>
+    <string name="tools_deferred_section">Not included in this release</string>
+    <string name="tools_doc_info_title">Document information</string>
+    <string name="tools_clear_cache_title">Clear temporary cache</string>
+    <string name="tools_clear_cache_done">Temporary files cleared.</string>
+
+    <!-- Settings & Privacy -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance_section">Appearance &amp; reading</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_page_fit">Default page fit</string>
+    <string name="settings_fit_width">Fit width</string>
+    <string name="settings_fit_page">Fit page</string>
+    <string name="settings_keep_awake">Keep screen awake while reading</string>
+    <string name="settings_remember_position">Remember reading position</string>
+    <string name="settings_storage_section">Local data</string>
+    <string name="settings_clear_recents">Clear recent documents</string>
+    <string name="settings_clear_recents_done">Recent documents cleared.</string>
+    <string name="settings_about_section">Privacy &amp; about</string>
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_privacy_statement">PDF files are processed on this device. The core application does not upload documents.</string>
+    <string name="settings_privacy_detail">Paperleaf requests zero network permissions, requires no account, contains no analytics or ads, never stores PDF passwords, and keeps only lightweight metadata locally in Android DataStore.</string>
+    <string name="settings_licenses_title">Open source licences</string>
+    <string name="settings_about_title">About Paperleaf</string>
+    <string name="settings_app_apk_section">Share &amp; save app APK</string>
+    <string name="settings_app_apk_description">Share Paperleaf offline or save an installable APK copy directly to your device storage.</string>
+    <string name="settings_share_apk">Share app APK</string>
+    <string name="settings_save_apk">Save APK to device</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paperleaf_primary">#FF2D6A4F</color>
+    <color name="paperleaf_on_primary">#FFFFFFFF</color>
+    <color name="paperleaf_primary_dark">#FF1B4332</color>
+    <color name="paperleaf_primary_container">#FFCFEAD9</color>
+    <color name="paperleaf_on_primary_container">#FF0A291C</color>
+    <color name="paperleaf_surface">#FFFAFBF9</color>
+    <color name="paperleaf_on_surface">#FF181D1A</color>
+</resources>

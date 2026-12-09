@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 DayNight parent is required by androidx.pdf.ink.EditablePdfViewerFragment -->
+    <style name="Theme.Paperleaf" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/paperleaf_primary</item>
+        <item name="colorOnPrimary">@color/paperleaf_on_primary</item>
+        <item name="colorPrimaryContainer">@color/paperleaf_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/paperleaf_on_primary_container</item>
+        <item name="colorSurface">@color/paperleaf_surface</item>
+        <item name="colorOnSurface">@color/paperleaf_on_surface</item>
+        <item name="android:windowBackground">@color/paperleaf_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
