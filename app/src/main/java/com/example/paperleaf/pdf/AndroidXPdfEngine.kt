@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
@@ -49,7 +50,7 @@ private class AndroidXPdfSession(
     private val closeMutex = Mutex()
     @Volatile
     private var closed = false
-    private val pageSizeCache = mutableMapOf<Int, PdfPageSize>()
+    private val pageSizeCache = ConcurrentHashMap<Int, PdfPageSize>()
 
     override val pageCount: Int = document.pageCount
 
@@ -60,19 +61,25 @@ private class AndroidXPdfSession(
         backend = PdfBackend.ANDROIDX
     )
 
-    override suspend fun getPageSize(pageIndex: Int): PdfPageSize = withContext(Dispatchers.IO) {
+    override suspend fun getPageSize(pageIndex: Int): PdfPageSize {
         check(!closed) { "PDF session is closed" }
         require(pageIndex in 0 until pageCount) { "Invalid page index: $pageIndex" }
-        pageSizeCache[pageIndex]?.let { return@withContext it }
+        pageSizeCache[pageIndex]?.let { return it }
 
-        val pageInfo = document.getPageInfo(pageIndex)
-        val size = PdfPageSize(
-            pageIndex = pageIndex,
-            widthPoints = pageInfo.width.coerceAtLeast(1),
-            heightPoints = pageInfo.height.coerceAtLeast(1)
-        )
-        pageSizeCache[pageIndex] = size
-        size
+        return withContext(Dispatchers.IO) {
+            coroutineContext.ensureActive()
+            check(!closed) { "PDF session is closed" }
+            pageSizeCache[pageIndex]?.let { return@withContext it }
+
+            val pageInfo = document.getPageInfo(pageIndex)
+            val size = PdfPageSize(
+                pageIndex = pageIndex,
+                widthPoints = pageInfo.width.coerceAtLeast(1),
+                heightPoints = pageInfo.height.coerceAtLeast(1)
+            )
+            pageSizeCache[pageIndex] = size
+            size
+        }
     }
 
     override suspend fun renderPage(

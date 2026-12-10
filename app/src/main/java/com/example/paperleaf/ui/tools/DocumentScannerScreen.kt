@@ -12,6 +12,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -68,6 +70,8 @@ import com.example.paperleaf.pdf.DocumentScanProcessor
 import com.example.paperleaf.pdf.PerspectiveQuad
 import com.example.paperleaf.pdf.ScanFilterMode
 import com.example.paperleaf.viewmodel.ToolsOperationState
+import com.example.ui.theme.BentoIndigo
+import com.example.ui.theme.bentoCardColor
 import java.io.File
 import kotlin.math.hypot
 
@@ -118,8 +122,14 @@ fun DocumentScannerScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = {
                     Column {
                         Text("Document Scanner", style = MaterialTheme.typography.titleLarge)
@@ -176,7 +186,12 @@ fun DocumentScannerScreen(
                     )
                 }
 
-                Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = bentoCardColor(),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -288,7 +303,12 @@ fun DocumentScannerScreen(
                     }
                 }
 
-                Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = bentoCardColor(),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -354,7 +374,7 @@ private fun PerspectiveCropOverlay(
     modifier: Modifier = Modifier
 ) {
     var activeCorner by remember { mutableStateOf(-1) }
-    val primary = MaterialTheme.colorScheme.primary
+    val cropAccent = BentoIndigo
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Image(
@@ -425,10 +445,12 @@ private fun PerspectiveCropOverlay(
                 lineTo(bl.x, bl.y)
                 close()
             }
-            drawPath(path = path, color = primary, style = Stroke(width = 6f))
+            // High-contrast double stroke (white halo + Bento Indigo) visible on both white paper & dark backgrounds
+            drawPath(path = path, color = Color.White, style = Stroke(width = 9f))
+            drawPath(path = path, color = cropAccent, style = Stroke(width = 5f))
             listOf(tl, tr, br, bl).forEach { pt ->
                 drawCircle(color = Color.White, radius = 22f, center = pt)
-                drawCircle(color = primary, radius = 14f, center = pt)
+                drawCircle(color = cropAccent, radius = 14f, center = pt)
             }
         }
     }

@@ -7,10 +7,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.paperleaf.data.BookmarksRepository
+import com.example.paperleaf.data.LocalSpacesRepository
 import com.example.paperleaf.data.RecentDocumentsRepository
 import com.example.paperleaf.data.UserPreferencesRepository
 import com.example.paperleaf.pdf.AndroidXPdfEngine
 import com.example.paperleaf.pdf.CompositePdfEngine
+import com.example.paperleaf.pdf.DraftSessionManager
 import com.example.paperleaf.pdf.NativePdfEngine
 import com.example.paperleaf.pdf.OcrPdfProcessor
 import com.example.paperleaf.pdf.PdfBoxDocumentProcessor
@@ -22,6 +24,7 @@ import com.example.paperleaf.pdf.PdfEngine
 import com.example.paperleaf.pdf.PdfRenderCache
 import com.example.paperleaf.pdf.PdfSaveManager
 import com.example.paperleaf.pdf.ReadAloudController
+import com.example.paperleaf.security.LocalFileActions
 import com.example.paperleaf.security.SandboxedPdfLoader
 import com.example.paperleaf.security.TemporaryFileManager
 import com.example.paperleaf.security.UriPermissionGuard
@@ -42,58 +45,83 @@ private val Context.paperleafDataStore: DataStore<Preferences> by preferencesDat
  * Activity contexts anywhere in long-lived components.
  */
 class AppContainer(appContext: Context) {
-    private val context = appContext.applicationContext
+    val applicationContext: Context = appContext.applicationContext
+    private val context = applicationContext
 
     val temporaryFileManager: TemporaryFileManager = TemporaryFileManager(context)
     val uriPermissionGuard: UriPermissionGuard = UriPermissionGuard(context)
-    val sandboxedPdfLoader: SandboxedPdfLoader = SandboxedPdfLoader(context)
-    val pdfRenderCache: PdfRenderCache = PdfRenderCache(PdfRenderCache.DEFAULT_MAX_BYTES)
-    val pdfBoxTextExtractor: PdfBoxTextExtractor = PdfBoxTextExtractor(context)
+    val localFileActions: LocalFileActions by lazy { LocalFileActions(context) }
+    val sandboxedPdfLoader: SandboxedPdfLoader by lazy { SandboxedPdfLoader(context) }
+    val pdfRenderCache: PdfRenderCache by lazy { PdfRenderCache(PdfRenderCache.recommendedMaxBytes()) }
+    val pdfBoxTextExtractor: PdfBoxTextExtractor by lazy { PdfBoxTextExtractor(context) }
 
-    val nativePdfEngine: PdfEngine = NativePdfEngine(
-        context = context,
-        tempFileManager = temporaryFileManager,
-        textExtractor = pdfBoxTextExtractor
-    )
+    val nativePdfEngine: PdfEngine by lazy {
+        NativePdfEngine(
+            context = context,
+            tempFileManager = temporaryFileManager,
+            textExtractor = pdfBoxTextExtractor
+        )
+    }
 
-    val androidXPdfEngine: PdfEngine = AndroidXPdfEngine(
-        sandboxedLoader = sandboxedPdfLoader
-    )
+    val androidXPdfEngine: PdfEngine by lazy {
+        AndroidXPdfEngine(
+            sandboxedLoader = sandboxedPdfLoader
+        )
+    }
 
-    val pdfEngine: PdfEngine = CompositePdfEngine(
-        capabilitiesProvider = { PdfCapabilityDetector.detect() },
-        androidXEngine = androidXPdfEngine,
-        nativeEngine = nativePdfEngine
-    )
+    val pdfEngine: PdfEngine by lazy {
+        CompositePdfEngine(
+            capabilitiesProvider = { PdfCapabilityDetector.detect() },
+            androidXEngine = androidXPdfEngine,
+            nativeEngine = nativePdfEngine
+        )
+    }
 
-    val pdfSaveManager: PdfSaveManager = PdfSaveManager(
-        context = context,
-        tempFileManager = temporaryFileManager
-    )
+    val pdfSaveManager: PdfSaveManager by lazy {
+        PdfSaveManager(
+            context = context,
+            tempFileManager = temporaryFileManager
+        )
+    }
 
-    val pdfDocumentProcessor: PdfDocumentProcessor = PdfBoxDocumentProcessor(
-        context = context,
-        saveManager = pdfSaveManager,
-        tempFileManager = temporaryFileManager
-    )
+    val draftSessionManager: DraftSessionManager by lazy {
+        DraftSessionManager(
+            context = context,
+            tempFileManager = temporaryFileManager
+        )
+    }
 
-    val pdfContentEditor: PdfContentEditor = PdfContentEditor(
-        context = context,
-        saveManager = pdfSaveManager
-    )
+    val pdfDocumentProcessor: PdfDocumentProcessor by lazy {
+        PdfBoxDocumentProcessor(
+            context = context,
+            saveManager = pdfSaveManager,
+            tempFileManager = temporaryFileManager
+        )
+    }
 
-    val ocrPdfProcessor: OcrPdfProcessor = OcrPdfProcessor(
-        context = context,
-        saveManager = pdfSaveManager,
-        tempFileManager = temporaryFileManager
-    )
+    val pdfContentEditor: PdfContentEditor by lazy {
+        PdfContentEditor(
+            context = context,
+            saveManager = pdfSaveManager
+        )
+    }
 
-    val readAloudController: ReadAloudController = ReadAloudController(context)
+    val ocrPdfProcessor: OcrPdfProcessor by lazy {
+        OcrPdfProcessor(
+            context = context,
+            saveManager = pdfSaveManager,
+            tempFileManager = temporaryFileManager
+        )
+    }
 
-    val appApkExporter: AppApkExporter = AppApkExporter(
-        context = context,
-        temporaryFileManager = temporaryFileManager
-    )
+    val readAloudController: ReadAloudController by lazy { ReadAloudController(context) }
+
+    val appApkExporter: AppApkExporter by lazy {
+        AppApkExporter(
+            context = context,
+            temporaryFileManager = temporaryFileManager
+        )
+    }
 
     val userPreferencesRepository: UserPreferencesRepository =
         UserPreferencesRepository(context.paperleafDataStore)
@@ -103,6 +131,9 @@ class AppContainer(appContext: Context) {
 
     val bookmarksRepository: BookmarksRepository =
         BookmarksRepository(context.paperleafDataStore)
+
+    val localSpacesRepository: LocalSpacesRepository =
+        LocalSpacesRepository(context.paperleafDataStore)
 }
 
 class PaperleafApplication : Application() {
@@ -117,7 +148,7 @@ class PaperleafApplication : Application() {
         PDFBoxResourceLoader.init(applicationContext)
         container = AppContainer(this)
 
-        // Crash-recovery hygiene: clear any orphaned staging files left by an unexpected process kill.
+        // Crash-recovery hygiene: clear any orphaned staging files off the main thread.
         applicationScope.launch {
             container.temporaryFileManager.cleanupAll()
         }

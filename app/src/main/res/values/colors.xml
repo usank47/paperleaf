@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paperleaf_primary">#FF2D6A4F</color>
+    <color name="paperleaf_primary">#FF111216</color>
     <color name="paperleaf_on_primary">#FFFFFFFF</color>
-    <color name="paperleaf_primary_dark">#FF1B4332</color>
-    <color name="paperleaf_primary_container">#FFCFEAD9</color>
-    <color name="paperleaf_on_primary_container">#FF0A291C</color>
-    <color name="paperleaf_surface">#FFFAFBF9</color>
-    <color name="paperleaf_on_surface">#FF181D1A</color>
+    <color name="paperleaf_primary_dark">#FF4F46E5</color>
+    <color name="paperleaf_primary_container">#FFE4E4E7</color>
+    <color name="paperleaf_on_primary_container">#FF111216</color>
+    <color name="paperleaf_secondary">#FF4F46E5</color>
+    <color name="paperleaf_on_secondary">#FFFFFFFF</color>
+    <color name="paperleaf_surface">#FFF5F5F7</color>
+    <color name="paperleaf_on_surface">#FF111216</color>
 </resources>

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -130,6 +132,19 @@ class SettingsVM(
     private val isExportingApk = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
 
+    /**
+     * Emits `null` until DataStore delivers the real persisted theme, then stays hot across
+     * Activity recreations so `AppCompatDelegate.setDefaultNightMode` never oscillates.
+     */
+    val loadedThemeMode: StateFlow<ThemeMode?> = preferencesRepository.preferences
+        .map { it.themeMode }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = null
+        )
+
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.preferences,
         tempBytes,
@@ -178,6 +193,43 @@ class SettingsVM(
 
     fun setRememberReadingPosition(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setRememberReadingPosition(enabled) }
+    }
+
+    fun setAnnotationAuthorName(name: String) {
+        viewModelScope.launch {
+            preferencesRepository.setAnnotationAuthorName(name)
+            statusMessage.value = if (name.isBlank()) {
+                "Cleared local annotation author name."
+            } else {
+                "Saved local annotation author: ${name.trim()}"
+            }
+        }
+    }
+
+    fun setFormSuggestionsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setFormSuggestionsEnabled(enabled) }
+    }
+
+    fun clearFormSuggestions() {
+        viewModelScope.launch {
+            preferencesRepository.clearFormSuggestions()
+            statusMessage.value = "Cleared saved local form word suggestions."
+        }
+    }
+
+    fun setRelatedFileSuggestionsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setRelatedFileSuggestionsEnabled(enabled) }
+    }
+
+    fun setPreferredOcrLanguage(option: com.example.paperleaf.pdf.OcrLanguageOption) {
+        if (!option.isBundledOffline) {
+            statusMessage.value = option.availabilityNote
+            return
+        }
+        viewModelScope.launch {
+            preferencesRepository.setPreferredOcrLanguage(option)
+            statusMessage.value = "Offline OCR language set to ${option.displayName}."
+        }
     }
 
     fun clearRecents() {

@@ -352,17 +352,21 @@ class ViewerVmEndToEndTest {
     fun `unsupported runtime gracefully disables ink annotation while keeping fallback search enabled`() = runBlocking {
         val olderCaps = PdfCapabilityDetector.detectFor(sdkInt = 28, sExtensionVersion = 0)
         assertEquals(PdfBackend.NATIVE_RENDERER, olderCaps.backend)
+        assertFalse("AndroidX Ink canvas requires S-Ext 13+", olderCaps.hasAndroidXInkCanvas)
+        assertTrue("Offline PDFBox annotations work on API 28 fallback", olderCaps.canAnnotate)
 
+        // When annotation capability is unavailable or restricted, edit mode must remain disabled cleanly.
+        val restrictedCaps = olderCaps.copy(canAnnotate = false)
         val (vm, _, _) = buildVm(
             engine = FakeSamplePdfEngine(pageCount = 5),
-            capabilities = olderCaps
+            capabilities = restrictedCaps
         )
         vm.openDocument(sampleUri.toString())
         val loadedState = vm.awaitLoadSettled()
         assertTrue("Reading still works on API 28 fallback", loadedState.loadState is ViewerLoadState.Loaded)
 
         vm.setEditMode(true)
-        assertFalse("Ink edit mode must remain disabled on unsupported runtime", vm.uiState.value.isEditMode)
+        assertFalse("Edit mode must remain disabled when annotations are unsupported/restricted", vm.uiState.value.isEditMode)
         assertNotNull(vm.uiState.value.transientBanner)
 
         vm.clearBanner()

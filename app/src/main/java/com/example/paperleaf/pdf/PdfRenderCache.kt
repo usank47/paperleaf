@@ -26,9 +26,23 @@ class PdfRenderCache(
 
     fun get(key: CacheKey): Bitmap? = cache.get(key)
 
+    fun contains(key: CacheKey): Boolean {
+        val bmp = cache.get(key)
+        return bmp != null && !bmp.isRecycled
+    }
+
     fun put(key: CacheKey, bitmap: Bitmap) {
         if (!bitmap.isRecycled) {
             cache.put(key, bitmap)
+        }
+    }
+
+    fun evictSession(sessionId: String) {
+        val snapshot = cache.snapshot()
+        for (key in snapshot.keys) {
+            if (key.sessionId == sessionId) {
+                cache.remove(key)
+            }
         }
     }
 
@@ -46,5 +60,16 @@ class PdfRenderCache(
 
     companion object {
         const val DEFAULT_MAX_BYTES = 24 * 1024 * 1024
+        private const val MAX_DYNAMIC_BYTES = 48 * 1024 * 1024
+
+        /**
+         * Scales the page bitmap LRU cache up to 48 MB on devices with ample heap so back-and-forth
+         * scrolling and adjacent page prefetching stay warm without OOM risk.
+         */
+        fun recommendedMaxBytes(): Int {
+            val heapFraction = (Runtime.getRuntime().maxMemory() / 6L)
+                .coerceIn(DEFAULT_MAX_BYTES.toLong(), MAX_DYNAMIC_BYTES.toLong())
+            return heapFraction.toInt()
+        }
     }
 }

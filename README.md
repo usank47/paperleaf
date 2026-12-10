@@ -1,74 +1,64 @@
 # Paperleaf
 
-**Paperleaf** is a lightweight, fast, privacy-focused, completely offline native Android PDF reader and annotation editor built with Kotlin, Jetpack Compose, Material 3, and AndroidX PDF.
+**Paperleaf** is a privacy-focused, completely offline native Android PDF reader, annotator, form filler, and document toolbox built with Kotlin, Jetpack Compose, Material 3, AndroidX PDF, Apache PDFBox-Android, CameraX, and bundled offline ML Kit Latin OCR.
 
-## Project Purpose
+## Core Guarantees
 
-- Open, read, search, bookmark, fill forms in, and annotate PDF documents locally on Android without accounts, cloud backends, analytics, advertisements, or network permissions.
-- Isolate untrusted PDF parsing via AndroidX `SandboxedPdfLoader` on supported runtimes while providing a genuine Android `PdfRenderer` fallback on older Android versions.
-- Preserve user documents strictly through staged, integrity-validated **Save As Copy** writes via the Android Storage Access Framework (SAF).
+- **100% Offline**: `INTERNET`, `ACCESS_NETWORK_STATE`, and background telemetry/transport components are explicitly stripped via `tools:node="remove"` in `AndroidManifest.xml`. Zero accounts, zero cloud sync, zero AI services, zero analytics, and zero ads.
+- **Original-Preservation Save Pipeline**: Working edits live in an isolated ViewModel-scoped draft session (`DraftSessionManager`) with real file-backed Undo/Redo snapshots. Saving writes via staged validation (PDFBox structural parse + strict `Inflater` Flate stream checks), streams to user-chosen SAF destinations, verifies destination readback via SHA-256 when supported, and never silently mutates the original source PDF.
+- **Honest Capability Boundaries**: Features that are deferred (signing, Fill & Sign, verified redaction, Office export, non-Latin offline OCR models) are clearly labeled or omitted rather than faked.
 
 ## Supported Android Versions
 
-- **Minimum SDK**: Android 9.0 (API 28) — required by `androidx.pdf:pdf-core:1.0.0-beta01`; verified basic PDF viewing via `NativePdfEngine` (`android.graphics.pdf.PdfRenderer`).
-- **Recommended SDK for Full Features**: Android 12+ (API 31+) with **SDK Extension 13+** — enables the primary `AndroidXPdfEngine` (`SandboxedPdfLoader`, native async search, text selection, links, interactive form filling, and ink annotations via `EditablePdfViewerFragment`).
+- **Minimum SDK**: Android 9.0 (API 28) — full PDF viewing, Reading Modes (Continuous, Single-Page, Two-Page Spread, Reflow), Sepia/Night-Inverted page filters, Offline Read Aloud TTS, full-document cancellable search, nested outlines, internal links, ISO 32000-1 PDFBox annotations, interactive AcroForm filling, Page Organizer, Merge/Split/Compress/Encrypt, Camera Scanner, Offline Latin OCR, and Font-Aware Content-Stream editing.
+- **Recommended SDK**: Android 12+ (API 31+) with **SDK Extension 13+** — additionally enables AndroidX `SandboxedPdfLoader` and `EditablePdfViewerFragment` native ink canvas.
 - **Target & Compile SDK**: Android API 36 (minor API level 1).
+- **Application ID**: `com.aistudio.paperleaf.k7m2vx`.
 
 ## How to Open in Android Studio
 
-1. Export or clone this project folder locally.
-2. Open **Android Studio** (supporting AGP 9.1.1 / Gradle 9.x / JDK 17+).
-3. Select **File → Open** and choose the project root directory containing `settings.gradle.kts`.
-4. Wait for Gradle Sync to download pinned dependencies from Google Maven and Maven Central.
-5. Select an Android device or emulator (API 28+; API 31+ with S-Ext 13+ to exercise AndroidX PDF editing) and click **Run**.
+1. Open the project root directory containing `settings.gradle.kts` in Android Studio (AGP 9.1.1 / Gradle 9.x / JDK 17+).
+2. Sync Gradle and select a physical Android device or emulator (API 28+; API 31+ with S-Ext 13+ to test the AndroidX PDF fragment alongside PDFBox authoring).
+3. Run `:app`.
 
-## Build Commands
-
-Run from the project root directory (use `gradle` if using a system Gradle installation, or `./gradlew` in Android Studio):
+## Build & Test Commands
 
 - **Debug APK**:
   ```bash
   ./gradlew assembleDebug
   ```
   Output: `app/build/outputs/apk/debug/app-debug.apk`
-
 - **Release APK** (R8 minification + resource shrinking enabled):
   ```bash
   ./gradlew assembleRelease
   ```
-
 - **Google Play Release App Bundle (AAB)**:
   ```bash
   ./gradlew bundleRelease
   ```
-  Output: `app/build/outputs/bundle/release/app-release.aab`
-
-## Test Commands
-
-- **Local JVM & Robolectric Unit Tests**:
+- **Local JVM & Robolectric Unit Tests** (49 verified tests):
   ```bash
   ./gradlew :app:testDebugUnitTest
   ```
-- **Android Lint**:
+- **Compile Instrumentation Tests**:
   ```bash
-  ./gradlew :app:lintDebug
+  ./gradlew :app:compileDebugAndroidTestKotlin
   ```
-- **On-Device / Emulator Instrumentation Tests** (run locally in Android Studio):
+- **Run On-Device / Emulator Instrumentation Tests** (requires local device/emulator):
   ```bash
   ./gradlew :app:connectedDebugAndroidTest
   ```
 
-## Known Limitations
+## Feature Status & Known Limitations
 
-- Annotation editing, form filling, text search, and text selection require Android 12+ with SDK Extension 13+. Older devices gracefully fall back to reading-only mode via `NativePdfEngine`.
-- Structural page manipulation (reorder, rotate, delete, merge, split, crop) is defined cleanly as a Phase 2 `PdfDocumentProcessor` interface and intentionally not exposed in MVP UI.
-- True existing PDF text/image content editing, verified secure redaction, on-device OCR, handwritten signature pad, and cryptographic (PAdES) digital certificate signing are deferred. See [`docs/FEATURE_LIMITATIONS.md`](docs/FEATURE_LIMITATIONS.md).
+See [`FEATURE_STATUS.md`](FEATURE_STATUS.md) for the complete **148-entry canonical scope & verification matrix** and [`docs/FEATURE_LIMITATIONS.md`](docs/FEATURE_LIMITATIONS.md) for detailed engine boundaries.
 
 ## Documentation Index
 
+- [`FEATURE_STATUS.md`](FEATURE_STATUS.md) — Complete 148-entry canonical feature status, repair verification, and honest limits.
+- [`docs/FEATURE_LIMITATIONS.md`](docs/FEATURE_LIMITATIONS.md) — Capability matrix and explicit non-fake guarantees.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Dual-engine architecture, manual DI, safe save pipeline, and profiling guide.
-- [`docs/FEATURE_LIMITATIONS.md`](docs/FEATURE_LIMITATIONS.md) — Capability matrix and explicit engineering boundaries.
-- [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) — Complete dependency list, pinned versions, and licences.
+- [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) — Dependency list, pinned versions, and licences.
 - [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) — Test PDF corpus specification.
 - [`docs/PLAY_RELEASE_CHECKLIST.md`](docs/PLAY_RELEASE_CHECKLIST.md) — Google Play release & 16 KB page-size verification checklist.
 - [`LICENSES.md`](LICENSES.md) — Open source licence summary.

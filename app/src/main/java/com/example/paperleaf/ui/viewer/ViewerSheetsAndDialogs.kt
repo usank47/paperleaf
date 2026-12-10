@@ -68,6 +68,7 @@ import com.example.paperleaf.pdf.PdfErrorKind
 import com.example.paperleaf.pdf.PdfOutlineEntry
 import com.example.paperleaf.util.Formatters
 import com.example.paperleaf.viewmodel.ViewerUiState
+import com.example.ui.theme.bentoCardColor
 
 @Composable
 fun PasswordPromptDialog(
@@ -273,7 +274,8 @@ fun ViewerErrorView(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = bentoCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(
@@ -324,7 +326,11 @@ fun ThumbnailsBottomSheet(
     onSelectPage: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -374,9 +380,9 @@ private fun LazyThumbnailTile(
     }
 
     val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.secondary
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        Color(0xFFD4D4DC)
     }
 
     Column(
@@ -391,7 +397,7 @@ private fun LazyThumbnailTile(
                 .aspectRatio(0.75f),
             shape = RoundedCornerShape(6.dp),
             color = Color.White,
-            border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
+            border = BorderStroke(if (isSelected) 3.dp else 1.dp, borderColor)
         ) {
             val bmp = thumbBitmap
             if (bmp != null && !bmp.isRecycled) {
@@ -406,7 +412,7 @@ private fun LazyThumbnailTile(
                     Text(
                         text = "${pageIndex + 1}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.Gray
+                        color = Color(0xFF4A4A54)
                     )
                 }
             }
@@ -415,7 +421,7 @@ private fun LazyThumbnailTile(
         Text(
             text = "${pageIndex + 1}",
             style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -434,7 +440,11 @@ fun BookmarksAndOutlineSheet(
     var selectedTab by remember { mutableIntStateOf(if (outline.isNotEmpty()) 0 else 1) }
     var newLabel by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -446,7 +456,11 @@ fun BookmarksAndOutlineSheet(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            TabRow(selectedTabIndex = selectedTab) {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
@@ -550,7 +564,9 @@ fun BookmarksAndOutlineSheet(
                         items(bookmarks, key = { it.id }) { bm ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                color = bentoCardColor(),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Row(
                                     modifier = Modifier

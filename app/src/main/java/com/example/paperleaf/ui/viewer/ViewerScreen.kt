@@ -5,11 +5,18 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -74,14 +82,36 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfWriteHandle
 import com.example.R
 import com.example.paperleaf.data.PageColorFilter
 import com.example.paperleaf.data.ReadingMode
 import com.example.paperleaf.pdf.AnnotationTool
+import com.example.paperleaf.pdf.FreeTextStyle
+import com.example.paperleaf.pdf.NormRect
+import com.example.paperleaf.pdf.NormalizedPoint
 import com.example.paperleaf.pdf.PdfBackend
 import com.example.paperleaf.pdf.PdfPageSize
+import com.example.paperleaf.pdf.ShapeKind
+import com.example.paperleaf.pdf.TextMarkupKind
+import androidx.compose.foundation.shape.CircleShape
+import com.example.paperleaf.ui.components.BentoBadgeTone
+import com.example.paperleaf.ui.components.BentoHeaderIconButton
+import com.example.paperleaf.ui.components.BentoMotionDefaults
+import com.example.paperleaf.ui.components.BentoPillBadge
+import com.example.paperleaf.ui.components.BentoPrimaryPillButton
+import com.example.paperleaf.ui.components.PaperleafDocumentLoadingView
+import com.example.paperleaf.ui.components.bentoPressScale
+import com.example.ui.theme.BentoMonoStyle
+import com.example.ui.theme.bentoCardColor
 import com.example.paperleaf.viewmodel.SaveOperationState
 import com.example.paperleaf.viewmodel.ViewerLoadState
 import com.example.paperleaf.viewmodel.ViewerUiState
@@ -116,6 +146,7 @@ fun ViewerScreen(
     onOpenSettings: () -> Unit,
     onClearBanner: () -> Unit,
     onDismissSaveState: () -> Unit,
+    onPrefetchAdjacent: (Int, Int) -> Unit = { _, _ -> },
     extractPageText: suspend (Int) -> String = { "" },
     getSecondaryPageSize: suspend (Int) -> PdfPageSize? = { null },
     renderSecondaryPage: suspend (Int, Int) -> Bitmap? = { _, _ -> null },
@@ -123,8 +154,37 @@ fun ViewerScreen(
     onReadingModeChange: (ReadingMode) -> Unit = {},
     onPageColorFilterChange: (PageColorFilter) -> Unit = {},
     onReflowFontScaleChange: (Float) -> Unit = {},
+    onReflowLineSpacingChange: (Float) -> Unit = {},
+    onResetReflowTypography: () -> Unit = {},
     onToggleReadAloud: () -> Unit = {},
     onReadAloudRateChange: (Float) -> Unit = {},
+    onSelectReadAloudVoice: (String) -> Unit = {},
+    onPreloadTtsVoices: () -> Unit = {},
+    onCancelSearch: () -> Unit = {},
+    onRefreshAnnotationsAndForms: () -> Unit = {},
+    onAddInk: (List<List<NormalizedPoint>>, Triple<Float, Float, Float>, Float, Float, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onAddMarkup: (TextMarkupKind, String, Triple<Float, Float, Float>, Float, String?) -> Unit = { _, _, _, _, _ -> },
+    onAddMarkupWithQuads: (TextMarkupKind, FloatArray, Triple<Float, Float, Float>, Float, String?) -> Unit = { _, _, _, _, _ -> },
+    onAddShape: (ShapeKind, NormalizedPoint, NormalizedPoint, Triple<Float, Float, Float>, Float, Float) -> Unit = { _, _, _, _, _, _ -> },
+    onAddFreeText: (NormRect, String, FreeTextStyle) -> Unit = { _, _, _ -> },
+    onUpdateFreeText: (String, String, FreeTextStyle) -> Unit = { _, _, _ -> },
+    onMoveOrResizeAnnotation: (String, NormRect) -> Unit = { _, _ -> },
+    onReplaceTextOnPage: (String, String) -> Unit = { _, _ -> },
+    onRequestInsertImage: (NormRect) -> Unit = {},
+    onRequestReplaceImage: (String) -> Unit = {},
+    onTransformImage: (String, Int, NormRect) -> Unit = { _, _, _ -> },
+    onDeleteImage: (String, Int) -> Unit = { _, _ -> },
+    onAddStickyNote: (Float, Float, String, Triple<Float, Float, Float>) -> Unit = { _, _, _, _ -> },
+    onUpdateInk: (String, Float, Float, Float, Triple<Float, Float, Float>?, Float?, Float?) -> Unit = { _, _, _, _, _, _, _ -> },
+    onUpdateMarkupStyle: (String, Triple<Float, Float, Float>?, Float?) -> Unit = { _, _, _ -> },
+    onSetNote: (String, String) -> Unit = { _, _ -> },
+    onClearNoteOnly: (String) -> Unit = {},
+    onDeleteAnnotation: (String) -> Unit = {},
+    onSetFormText: (String, String) -> Unit = { _, _ -> },
+    onSetFormCheckbox: (String, Boolean) -> Unit = { _, _ -> },
+    onSetFormDropdown: (String, String) -> Unit = { _, _ -> },
+    onResetFormField: (String) -> Unit = {},
+    onResetFormAll: () -> Unit = {},
     onPrintDocument: () -> Unit = {},
     onSelectTab: (String) -> Unit = {},
     onCloseTab: (String) -> Unit = {},
@@ -145,6 +205,9 @@ fun ViewerScreen(
     var showBookmarksSheet by remember { mutableStateOf(false) }
     var showDisplaySheet by remember { mutableStateOf(false) }
     var showCopyTextSheet by remember { mutableStateOf(false) }
+    var showAnnotationsSheet by remember { mutableStateOf(false) }
+    var showFormsSheet by remember { mutableStateOf(false) }
+    var showLinksSheet by remember { mutableStateOf(false) }
     var showDocInfoDialog by remember { mutableStateOf(false) }
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -173,8 +236,9 @@ fun ViewerScreen(
     val handleExitRequest = {
         when {
             state.searchState.isActive -> onSearchActiveChange(false)
+            !state.chromeVisible -> onToggleChrome()
+            state.isEditMode -> onEditModeChange(false) // Preserves dirty draft cleanly
             state.editHistory.hasUnsavedChanges -> showUnsavedDialog = true
-            state.isEditMode -> onEditModeChange(false)
             else -> onBack()
         }
     }
@@ -182,7 +246,35 @@ fun ViewerScreen(
     BackHandler(onBack = handleExitRequest)
 
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when {
+                    keyEvent.isCtrlPressed && keyEvent.key == Key.F -> {
+                        onSearchActiveChange(true)
+                        true
+                    }
+                    keyEvent.key == Key.Escape -> {
+                        handleExitRequest()
+                        true
+                    }
+                    keyEvent.key == Key.PageDown && state.currentPageIndex < state.pageCount - 1 -> {
+                        targetPageToJump = state.currentPageIndex + 1
+                        true
+                    }
+                    keyEvent.key == Key.PageUp && state.currentPageIndex > 0 -> {
+                        targetPageToJump = state.currentPageIndex - 1
+                        true
+                    }
+                    state.searchState.isActive && keyEvent.key == Key.Enter -> {
+                        val delta = if (keyEvent.isShiftPressed) -1 else 1
+                        onSearchNavigate(delta)?.let { targetPageToJump = it }
+                        true
+                    }
+                    else -> false
+                }
+            },
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
@@ -190,22 +282,11 @@ fun ViewerScreen(
         // Document Canvas / Load States
         when (val load = state.loadState) {
             ViewerLoadState.Idle, ViewerLoadState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("viewer_loading"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Text(
-                            text = stringResource(R.string.viewer_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                PaperleafDocumentLoadingView(
+                    message = stringResource(R.string.viewer_loading),
+                    subtitle = state.displayName.takeIf { it.isNotBlank() } ?: "Preparing pages offline",
+                    modifier = Modifier.testTag("viewer_loading")
+                )
             }
 
             is ViewerLoadState.PasswordRequired -> {
@@ -225,26 +306,46 @@ fun ViewerScreen(
             }
 
             is ViewerLoadState.Loaded -> {
-                val parsedUri = remember(state.uriString) {
-                    runCatching { Uri.parse(state.uriString) }.getOrNull()
-                }
-                if (state.capabilities.backend == PdfBackend.ANDROIDX &&
-                    state.isEditMode &&
-                    parsedUri != null
-                ) {
-                    AndroidXPdfCanvasHost(
-                        uri = parsedUri,
-                        isSearchActive = state.searchState.isActive,
-                        isEditMode = state.isEditMode,
-                        pendingApplyEditsToken = pendingApplyEditsToken,
-                        onWriteHandleReady = onWriteHandleReady,
-                        onApplyEditsFailed = onApplyEditsFailed,
-                        onFragmentError = { err ->
-                            onEditModeChange(false)
-                            onShowMessage(
-                                "Ink annotation mode could not open (${err.localizedMessage ?: "unsupported"}). You can still edit text/images in Tools → Edit Content."
-                            )
-                        }
+                if (state.isEditMode) {
+                    InteractiveEditPageCanvas(
+                        pageIndex = state.currentPageIndex,
+                        pageCount = state.pageCount,
+                        draftVersion = state.draftVersion,
+                        activeTool = state.editHistory.activeTool,
+                        pageColorFilter = state.pageColorFilter,
+                        pageGeometry = state.pageGeometry,
+                        isMutatingDocument = state.isMutatingDocument,
+                        formSuggestionsEnabled = state.formSuggestionsEnabled,
+                        formSuggestions = state.formSuggestionHistory,
+                        getPageSize = getPageSize,
+                        renderPage = renderPage,
+                        onPageChanged = onPageChanged,
+                        onAddInk = onAddInk,
+                        onAddMarkupWithQuads = onAddMarkupWithQuads,
+                        onAddShape = onAddShape,
+                        onAddStickyNote = onAddStickyNote,
+                        onAddFreeText = onAddFreeText,
+                        onUpdateFreeText = onUpdateFreeText,
+                        onMoveOrResizeAnnotation = onMoveOrResizeAnnotation,
+                        onUpdateInkStyle = { id, rgb, widthPt, op ->
+                            onUpdateInk(id, 0f, 0f, 1f, rgb, widthPt, op)
+                        },
+                        onUpdateMarkupStyle = { id, rgb, op ->
+                            onUpdateMarkupStyle(id, rgb, op)
+                        },
+                        onSetNote = onSetNote,
+                        onDeleteAnnotation = onDeleteAnnotation,
+                        onReplaceTextOnPage = onReplaceTextOnPage,
+                        onRequestInsertImage = onRequestInsertImage,
+                        onRequestReplaceImage = onRequestReplaceImage,
+                        onTransformImage = onTransformImage,
+                        onDeleteImage = onDeleteImage,
+                        onSetFormText = onSetFormText,
+                        onSetFormCheckbox = onSetFormCheckbox,
+                        onSetFormDropdown = onSetFormDropdown,
+                        onResetFormField = onResetFormField,
+                        onResetFormAll = onResetFormAll,
+                        onShowMessage = onShowMessage
                     )
                 } else if (state.splitCompare.isActive) {
                     SplitDualPaneCanvas(
@@ -271,12 +372,15 @@ fun ViewerScreen(
                         readingMode = state.readingMode,
                         pageColorFilter = state.pageColorFilter,
                         reflowFontScale = state.reflowFontScale,
+                        reflowLineSpacing = state.reflowLineSpacing,
+                        draftVersion = state.draftVersion,
                         getPageSize = getPageSize,
                         renderPage = renderPage,
                         extractPageText = extractPageText,
                         onCurrentPageChanged = onPageChanged,
                         onToggleChrome = onToggleChrome,
-                        onJumpHandled = { targetPageToJump = null }
+                        onJumpHandled = { targetPageToJump = null },
+                        onPrefetchAdjacent = onPrefetchAdjacent
                     )
                 }
             }
@@ -285,8 +389,8 @@ fun ViewerScreen(
         // Top Floating Chrome (with optional Multi-Tab strip)
         AnimatedVisibility(
             visible = state.chromeVisible || state.searchState.isActive || state.isEditMode,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = BentoMotionDefaults.topBarEnter(),
+            exit = BentoMotionDefaults.topBarExit(),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -299,22 +403,27 @@ fun ViewerScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .animateContentSize(animationSpec = tween(200)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = bentoCardColor(),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    tonalElevation = 4.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 3.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (state.searchState.isActive) {
                             SearchTopBar(
                                 query = state.searchState.query,
                                 isSearching = state.searchState.isSearching,
+                                scannedPages = state.searchState.scannedPages,
+                                totalPages = state.searchState.totalPages,
+                                wasCancelled = state.searchState.wasCancelled,
                                 matchCount = state.searchState.matches.size,
                                 activeMatchIndex = state.searchState.activeMatchIndex,
                                 onQueryChange = onSearchQueryChange,
+                                onCancelSearch = onCancelSearch,
                                 onPrev = { onSearchNavigate(-1)?.let { targetPageToJump = it } },
                                 onNext = { onSearchNavigate(1)?.let { targetPageToJump = it } },
                                 onClose = { onSearchActiveChange(false) }
@@ -322,17 +431,35 @@ fun ViewerScreen(
                         } else {
                             ViewerNormalTopBar(
                                 filename = state.displayName.ifBlank { stringResource(R.string.app_name) },
+                                currentPage = state.currentPageIndex,
+                                pageCount = state.pageCount,
                                 isBookmarked = state.isCurrentPageBookmarked,
                                 hasUnsavedChanges = state.editHistory.hasUnsavedChanges,
+                                hasFormFields = state.documentPermissions.hasAcroForm || state.formInspection.fields.isNotEmpty(),
+                                pageLinkCount = state.currentPageLinks.size,
+                                canPrint = state.documentPermissions.canPrint,
+                                canExtractText = state.documentPermissions.canExtractContent,
                                 overflowExpanded = overflowExpanded,
                                 onOverflowExpandedChange = { overflowExpanded = it },
                                 onBack = handleExitRequest,
                                 onSearchClick = { onSearchActiveChange(true) },
                                 onBookmarkClick = onToggleBookmark,
-                                onShowDisplaySheet = { showDisplaySheet = true },
+                                onShowDisplaySheet = {
+                                    onPreloadTtsVoices()
+                                    showDisplaySheet = true
+                                },
                                 onShowBookmarksSheet = { showBookmarksSheet = true },
                                 onShowThumbnailsSheet = { showThumbnailsSheet = true },
                                 onShowCopyTextSheet = { showCopyTextSheet = true },
+                                onShowAnnotationsSheet = {
+                                    onRefreshAnnotationsAndForms()
+                                    showAnnotationsSheet = true
+                                },
+                                onShowFormsSheet = {
+                                    onRefreshAnnotationsAndForms()
+                                    showFormsSheet = true
+                                },
+                                onShowLinksSheet = { showLinksSheet = true },
                                 onShowDocInfo = { showDocInfoDialog = true },
                                 onPrint = onPrintDocument,
                                 onOpenNewTab = onOpenNewTab,
@@ -342,13 +469,7 @@ fun ViewerScreen(
                                 },
                                 onOpenPageOrganizer = onOpenPageOrganizer,
                                 onOpenContentEditor = onOpenContentEditor,
-                                onSaveCopy = {
-                                    if (state.isEditMode && state.capabilities.backend == PdfBackend.ANDROIDX) {
-                                        pendingApplyEditsToken++
-                                    } else {
-                                        onRequestSaveCopy()
-                                    }
-                                },
+                                onSaveCopy = onRequestSaveCopy,
                                 onShare = onShareDocument,
                                 onOpenTools = onOpenTools,
                                 onOpenSettings = onOpenSettings
@@ -356,7 +477,7 @@ fun ViewerScreen(
                         }
 
                         if (state.tabs.size > 1 || state.splitCompare.isActive) {
-                            HorizontalDivider()
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             ViewerTabStrip(
                                 tabs = state.tabs,
                                 activeTabId = state.activeTabId,
@@ -371,39 +492,118 @@ fun ViewerScreen(
                             )
                         }
 
-                        if (state.isEditMode && state.capabilities.backend == PdfBackend.ANDROIDX) {
-                            HorizontalDivider()
+                        if (state.isEditMode) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "Ink Annotation Mode",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
+                                BentoPillBadge(
+                                    text = if (state.editHistory.hasUnsavedChanges) "Unsaved" else "Direct Edit",
+                                    tone = if (state.editHistory.hasUnsavedChanges) BentoBadgeTone.INDIGO else BentoBadgeTone.EMERALD
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(
-                                        onClick = { pendingApplyEditsToken++ },
-                                        modifier = Modifier.testTag("editor_save_copy_button")
+                                Spacer(modifier = Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(
+                                        onClick = onUndo,
+                                        enabled = state.editHistory.canUndo,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(38.dp)
+                                            .testTag("editor_undo_button")
                                     ) {
-                                        Text(stringResource(R.string.action_save_copy))
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_undo),
+                                                contentDescription = stringResource(R.string.editor_undo),
+                                                tint = if (state.editHistory.canUndo) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
-                                    TextButton(
-                                        onClick = { onEditModeChange(false) },
-                                        modifier = Modifier.testTag("editor_done_button")
+                                    Surface(
+                                        onClick = onRedo,
+                                        enabled = state.editHistory.canRedo,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(38.dp)
+                                            .testTag("editor_redo_button")
                                     ) {
-                                        Text(stringResource(R.string.editor_done))
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_redo),
+                                                contentDescription = stringResource(R.string.editor_redo),
+                                                tint = if (state.editHistory.canRedo) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        onClick = onRequestSaveCopy,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("editor_save_copy_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_save),
+                                                contentDescription = stringResource(R.string.action_save_copy),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text("Save", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                    Surface(
+                                        onClick = { onEditModeChange(false) },
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("editor_done_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.editor_done),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
                                     }
                                 }
                             }
                         }
 
                         if (state.saveState is SaveOperationState.Saving) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(
+                                color = MaterialTheme.colorScheme.secondary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -413,17 +613,18 @@ fun ViewerScreen(
         // Compact Floating Read Aloud Status Pill when speaking
         AnimatedVisibility(
             visible = state.readAloudState.isSpeaking,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = BentoMotionDefaults.popScaleEnter(),
+            exit = BentoMotionDefaults.popScaleExit(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 78.dp)
+                .padding(bottom = 82.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shadowElevation = 3.dp,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                shadowElevation = 4.dp,
                 modifier = Modifier.testTag("read_aloud_active_bar")
             ) {
                 Row(
@@ -432,57 +633,66 @@ fun ViewerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Reading page ${state.readAloudState.currentPageIndex + 1} (${state.readAloudState.speechRate}x)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        text = "Reading p.${state.readAloudState.currentPageIndex + 1} (${state.readAloudState.speechRate}x)",
+                        style = BentoMonoStyle,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
-                    TextButton(onClick = onToggleReadAloud) {
-                        Text("Stop")
+                    Surface(
+                        onClick = onToggleReadAloud,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Text(
+                            text = "Stop",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }
         }
 
-        // Bottom Floating Pill (hidden when AndroidX EditablePdfViewerFragment shows its own bottom Ink palette)
-        val usingNativeAndroidXInkBar = state.isEditMode && state.capabilities.backend == PdfBackend.ANDROIDX
+        // Bottom Floating Pill / Direct On-Page Acrobat-Style Edit Tool Dock
         AnimatedVisibility(
             visible = state.loadState is ViewerLoadState.Loaded &&
-                !usingNativeAndroidXInkBar &&
                 (state.chromeVisible || state.isEditMode),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = BentoMotionDefaults.bottomBarEnter(),
+            exit = BentoMotionDefaults.bottomBarExit(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 12.dp, vertical = 14.dp)
         ) {
-            if (state.isEditMode) {
-                EditingFloatingToolbar(
-                    activeTool = state.editHistory.activeTool,
-                    canUndo = state.editHistory.canUndo,
-                    canRedo = state.editHistory.canRedo,
-                    onSelectTool = onSelectTool,
-                    onUndo = onUndo,
-                    onRedo = onRedo,
-                    onSaveCopy = onRequestSaveCopy,
-                    onDone = {
-                        if (state.editHistory.hasUnsavedChanges) {
-                            showUnsavedDialog = true
-                        } else {
-                            onEditModeChange(false)
+            AnimatedContent(
+                targetState = state.isEditMode,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + BentoMotionDefaults.popScaleEnter()) togetherWith
+                        (fadeOut(tween(140)))
+                },
+                label = "viewer_bottom_dock_mode"
+            ) { editing ->
+                if (editing) {
+                    EditingFloatingToolbar(
+                        activeTool = state.editHistory.activeTool,
+                        onSelectTool = onSelectTool
+                    )
+                } else {
+                    ReadingFloatingPill(
+                        currentPage = state.currentPageIndex,
+                        pageCount = state.pageCount,
+                        canAnnotate = state.canEditAnnotationsForDocument,
+                        onJumpClick = { showJumpDialog = true },
+                        onThumbnailsClick = { showThumbnailsSheet = true },
+                        onDisplayClick = {
+                            onPreloadTtsVoices()
+                            showDisplaySheet = true
+                        },
+                        onEditClick = {
+                            onEditModeChange(true)
                         }
-                    }
-                )
-            } else {
-                ReadingFloatingPill(
-                    currentPage = state.currentPageIndex,
-                    pageCount = state.pageCount,
-                    canAnnotate = state.capabilities.canAnnotate,
-                    onJumpClick = { showJumpDialog = true },
-                    onThumbnailsClick = { showThumbnailsSheet = true },
-                    onDisplayClick = { showDisplaySheet = true },
-                    onEditClick = { onEditModeChange(true) }
-                )
+                    )
+                }
             }
         }
 
@@ -532,12 +742,16 @@ fun ViewerScreen(
             readingMode = state.readingMode,
             pageColorFilter = state.pageColorFilter,
             reflowFontScale = state.reflowFontScale,
+            reflowLineSpacing = state.reflowLineSpacing,
             readAloudState = state.readAloudState,
             onReadingModeChange = onReadingModeChange,
             onPageColorFilterChange = onPageColorFilterChange,
             onReflowFontScaleChange = onReflowFontScaleChange,
+            onReflowLineSpacingChange = onReflowLineSpacingChange,
+            onResetReflowTypography = onResetReflowTypography,
             onToggleReadAloud = onToggleReadAloud,
             onReadAloudRateChange = onReadAloudRateChange,
+            onSelectReadAloudVoice = onSelectReadAloudVoice,
             onPrintPdf = onPrintDocument,
             onOpenCopyTextSheet = { showCopyTextSheet = true },
             onDismiss = { showDisplaySheet = false }
@@ -553,6 +767,63 @@ fun ViewerScreen(
         )
     }
 
+    if (showAnnotationsSheet) {
+        AnnotationsStudioSheet(
+            pageIndex = state.currentPageIndex,
+            annotations = state.currentPageAnnotations,
+            canUndo = state.editHistory.canUndo,
+            canRedo = state.editHistory.canRedo,
+            authorName = state.annotationAuthorName,
+            onAddInk = onAddInk,
+            onAddMarkup = onAddMarkup,
+            onAddStickyNote = onAddStickyNote,
+            onUpdateInk = onUpdateInk,
+            onUpdateMarkupStyle = onUpdateMarkupStyle,
+            onSetNote = onSetNote,
+            onClearNoteOnly = onClearNoteOnly,
+            onDeleteAnnotation = onDeleteAnnotation,
+            onUndo = onUndo,
+            onRedo = onRedo,
+            onSaveCopy = {
+                showAnnotationsSheet = false
+                onRequestSaveCopy()
+            },
+            onCopiedNotice = onShowMessage,
+            onDismiss = { showAnnotationsSheet = false }
+        )
+    }
+
+    if (showFormsSheet) {
+        AcroFormFillerSheet(
+            inspection = state.formInspection,
+            formSuggestionsEnabled = state.formSuggestionsEnabled,
+            formSuggestions = state.formSuggestionHistory,
+            canUndo = state.editHistory.canUndo,
+            canRedo = state.editHistory.canRedo,
+            onSetText = onSetFormText,
+            onSetCheckbox = onSetFormCheckbox,
+            onSetDropdown = onSetFormDropdown,
+            onResetField = onResetFormField,
+            onResetAll = onResetFormAll,
+            onUndo = onUndo,
+            onRedo = onRedo,
+            onSaveCopy = {
+                showFormsSheet = false
+                onRequestSaveCopy()
+            },
+            onDismiss = { showFormsSheet = false }
+        )
+    }
+
+    if (showLinksSheet) {
+        PageLinksSheet(
+            pageIndex = state.currentPageIndex,
+            links = state.currentPageLinks,
+            onNavigateToPage = { page -> targetPageToJump = page },
+            onDismiss = { showLinksSheet = false }
+        )
+    }
+
     if (showDocInfoDialog) {
         DocumentInfoDialog(
             state = state,
@@ -564,11 +835,7 @@ fun ViewerScreen(
         UnsavedChangesDialog(
             onSaveCopy = {
                 showUnsavedDialog = false
-                if (state.isEditMode && state.capabilities.backend == PdfBackend.ANDROIDX) {
-                    pendingApplyEditsToken++
-                } else {
-                    onRequestSaveCopy()
-                }
+                onRequestSaveCopy()
             },
             onDiscard = {
                 showUnsavedDialog = false
@@ -645,9 +912,10 @@ private fun SplitDualPaneCanvas(
                         onCloseSplit = onCloseSplit
                     )
                     if (split.isLoading) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        PaperleafDocumentLoadingView(
+                            message = "Loading comparison PDF…",
+                            subtitle = split.secondaryDisplayName.takeIf { it.isNotBlank() }
+                        )
                     } else {
                         NativePdfScrollCanvas(
                             pageCount = split.secondaryPageCount,
@@ -692,9 +960,10 @@ private fun SplitDualPaneCanvas(
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     if (split.isLoading) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        PaperleafDocumentLoadingView(
+                            message = "Loading comparison PDF…",
+                            subtitle = split.secondaryDisplayName.takeIf { it.isNotBlank() }
+                        )
                     } else {
                         NativePdfScrollCanvas(
                             pageCount = split.secondaryPageCount,
@@ -719,8 +988,14 @@ private fun SplitDualPaneCanvas(
 @Composable
 private fun ViewerNormalTopBar(
     filename: String,
+    currentPage: Int,
+    pageCount: Int,
     isBookmarked: Boolean,
     hasUnsavedChanges: Boolean,
+    hasFormFields: Boolean,
+    pageLinkCount: Int,
+    canPrint: Boolean,
+    canExtractText: Boolean,
     overflowExpanded: Boolean,
     onOverflowExpandedChange: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -730,6 +1005,9 @@ private fun ViewerNormalTopBar(
     onShowBookmarksSheet: () -> Unit,
     onShowThumbnailsSheet: () -> Unit,
     onShowCopyTextSheet: () -> Unit,
+    onShowAnnotationsSheet: () -> Unit,
+    onShowFormsSheet: () -> Unit,
+    onShowLinksSheet: () -> Unit,
     onShowDocInfo: () -> Unit,
     onPrint: () -> Unit,
     onOpenNewTab: () -> Unit,
@@ -744,7 +1022,7 @@ private fun ViewerNormalTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -755,7 +1033,8 @@ private fun ViewerNormalTopBar(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.nav_back)
+                contentDescription = stringResource(R.string.nav_back),
+                tint = MaterialTheme.colorScheme.onSurface
             )
         }
 
@@ -765,15 +1044,29 @@ private fun ViewerNormalTopBar(
             }
             Text(
                 text = truncatedTitle,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (hasUnsavedChanges) {
+            val subtitle = buildString {
+                if (pageCount > 0) append("Page ${currentPage + 1} / $pageCount")
+                if (hasUnsavedChanges) {
+                    if (isNotEmpty()) append(" · ")
+                    append("Unsaved edits")
+                }
+            }
+            if (subtitle.isNotBlank()) {
                 Text(
-                    text = "Unsaved edits",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = subtitle,
+                    style = BentoMonoStyle,
+                    color = if (hasUnsavedChanges) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -786,7 +1079,8 @@ private fun ViewerNormalTopBar(
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
-                contentDescription = stringResource(R.string.viewer_search_hint)
+                contentDescription = stringResource(R.string.viewer_search_hint),
+                tint = MaterialTheme.colorScheme.onSurface
             )
         }
 
@@ -804,7 +1098,7 @@ private fun ViewerNormalTopBar(
                     if (isBookmarked) R.string.action_bookmark_remove else R.string.action_bookmark_add
                 ),
                 tint = if (isBookmarked) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.secondary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -829,6 +1123,21 @@ private fun ViewerNormalTopBar(
                 onDismissRequest = { onOverflowExpandedChange(false) }
             ) {
                 DropdownMenuItem(
+                    text = { Text("Annotations & Notes Studio") },
+                    onClick = { onOverflowExpandedChange(false); onShowAnnotationsSheet() }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (hasFormFields) "Fill Interactive Form Fields" else "Inspect Form Fields") },
+                    onClick = { onOverflowExpandedChange(false); onShowFormsSheet() }
+                )
+                if (pageLinkCount > 0) {
+                    DropdownMenuItem(
+                        text = { Text("Internal Links on Page ($pageLinkCount)") },
+                        onClick = { onOverflowExpandedChange(false); onShowLinksSheet() }
+                    )
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
                     text = { Text("Display, Modes & Read Aloud") },
                     onClick = { onOverflowExpandedChange(false); onShowDisplaySheet() }
                 )
@@ -840,14 +1149,18 @@ private fun ViewerNormalTopBar(
                     text = { Text("Split-Screen Compare") },
                     onClick = { onOverflowExpandedChange(false); onSplitCompare() }
                 )
-                DropdownMenuItem(
-                    text = { Text("Select / Copy Page Text") },
-                    onClick = { onOverflowExpandedChange(false); onShowCopyTextSheet() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Print PDF") },
-                    onClick = { onOverflowExpandedChange(false); onPrint() }
-                )
+                if (canExtractText) {
+                    DropdownMenuItem(
+                        text = { Text("Select / Copy Page Text") },
+                        onClick = { onOverflowExpandedChange(false); onShowCopyTextSheet() }
+                    )
+                }
+                if (canPrint) {
+                    DropdownMenuItem(
+                        text = { Text("Print PDF") },
+                        onClick = { onOverflowExpandedChange(false); onPrint() }
+                    )
+                }
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Organize Pages (Rotate / Reorder / Crop)") },
@@ -894,76 +1207,95 @@ private fun ViewerNormalTopBar(
 private fun SearchTopBar(
     query: String,
     isSearching: Boolean,
+    scannedPages: Int,
+    totalPages: Int,
+    wasCancelled: Boolean,
     matchCount: Int,
     activeMatchIndex: Int,
     onQueryChange: (String) -> Unit,
+    onCancelSearch: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit
 ) {
     val resultSummary = when {
         query.isBlank() -> ""
+        isSearching && totalPages > 0 -> "$scannedPages/$totalPages"
         isSearching -> "…"
+        wasCancelled -> "$matchCount (stopped)"
         matchCount == 0 -> stringResource(R.string.viewer_search_no_matches)
         else -> stringResource(R.string.viewer_search_matches, activeMatchIndex + 1, matchCount)
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(R.string.viewer_search_hint)) },
-            singleLine = true,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .testTag("viewer_search_input")
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = resultSummary,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        IconButton(
-            onClick = onPrev,
-            enabled = matchCount > 0,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("viewer_search_prev")
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowUp,
-                contentDescription = stringResource(R.string.viewer_search_prev)
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text(stringResource(R.string.viewer_search_hint)) },
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("viewer_search_input")
             )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = resultSummary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            if (isSearching) {
+                TextButton(
+                    onClick = onCancelSearch,
+                    modifier = Modifier.testTag("viewer_search_cancel")
+                ) {
+                    Text("Stop")
+                }
+            }
+            IconButton(
+                onClick = onPrev,
+                enabled = matchCount > 0,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("viewer_search_prev")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowUp,
+                    contentDescription = stringResource(R.string.viewer_search_prev)
+                )
+            }
+            IconButton(
+                onClick = onNext,
+                enabled = matchCount > 0,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("viewer_search_next")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.viewer_search_next)
+                )
+            }
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("viewer_search_close")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.action_close)
+                )
+            }
         }
-        IconButton(
-            onClick = onNext,
-            enabled = matchCount > 0,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("viewer_search_next")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.viewer_search_next)
-            )
-        }
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("viewer_search_close")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.action_close)
-            )
+        if (isSearching) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -978,78 +1310,184 @@ private fun ReadingFloatingPill(
     onDisplayClick: () -> Unit,
     onEditClick: () -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 4.dp,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        shape = CircleShape,
+        color = bentoCardColor(),
+        contentColor = cs.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, cs.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val pageText = if (pageCount > 0) "${currentPage + 1} / $pageCount" else "—"
-            Box(
+            Surface(
+                onClick = onJumpClick,
+                shape = CircleShape,
+                color = cs.surfaceContainer,
+                contentColor = cs.onSurface,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clickable(role = Role.Button, onClick = onJumpClick)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
                     .semantics {
                         contentDescription = "Page ${currentPage + 1} of $pageCount. Tap to jump to page."
                     }
-                    .testTag("viewer_page_indicator"),
-                contentAlignment = Alignment.Center
+                    .testTag("viewer_page_indicator")
             ) {
                 Text(
                     text = pageText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = BentoMonoStyle,
+                    color = cs.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 )
             }
 
-            IconButton(
+            Surface(
                 onClick = onThumbnailsClick,
+                shape = CircleShape,
+                color = cs.surfaceContainer,
+                contentColor = cs.onSurface,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .size(42.dp)
                     .testTag("viewer_thumbnails_button")
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_grid_view),
-                    contentDescription = stringResource(R.string.viewer_thumbnails),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_grid_view),
+                        contentDescription = stringResource(R.string.viewer_thumbnails),
+                        tint = cs.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
-            IconButton(
+            Surface(
                 onClick = onDisplayClick,
+                shape = CircleShape,
+                color = cs.surfaceContainer,
+                contentColor = cs.onSurface,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .size(42.dp)
                     .testTag("viewer_display_button")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Settings,
-                    contentDescription = "Reading display, modes, and Read Aloud",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "Reading display, modes, and Read Aloud",
+                        tint = cs.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
             if (canAnnotate) {
-                FilledTonalIconButton(
+                Surface(
                     onClick = onEditClick,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
+                    shape = CircleShape,
+                    color = cs.primary,
+                    contentColor = cs.onPrimary,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("viewer_annotate_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = stringResource(R.string.editor_annotate)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = stringResource(R.string.editor_annotate),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Edit",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class DirectEditToolChip(
+    val tool: AnnotationTool,
+    val label: String,
+    val tag: String
+)
+
+private val DIRECT_EDIT_TOOLS = listOf(
+    DirectEditToolChip(AnnotationTool.SELECT, "Select", "editor_select_button"),
+    DirectEditToolChip(AnnotationTool.PEN, "Draw", "editor_pen_button"),
+    DirectEditToolChip(AnnotationTool.HIGHLIGHTER, "Highlight", "editor_highlighter_button"),
+    DirectEditToolChip(AnnotationTool.UNDERLINE, "Underline", "editor_underline_button"),
+    DirectEditToolChip(AnnotationTool.STRIKEOUT, "Strike", "editor_strikeout_button"),
+    DirectEditToolChip(AnnotationTool.SHAPE_ARROW, "Arrow", "editor_arrow_button"),
+    DirectEditToolChip(AnnotationTool.SHAPE_RECT, "Rect", "editor_rect_button"),
+    DirectEditToolChip(AnnotationTool.SHAPE_CIRCLE, "Circle", "editor_circle_button"),
+    DirectEditToolChip(AnnotationTool.STICKY_NOTE, "Note", "editor_note_button"),
+    DirectEditToolChip(AnnotationTool.FREE_TEXT, "Text Box", "editor_freetext_button"),
+    DirectEditToolChip(AnnotationTool.EDIT_TEXT, "Edit Text", "editor_edit_text_button"),
+    DirectEditToolChip(AnnotationTool.EDIT_IMAGE, "Images", "editor_edit_image_button"),
+    DirectEditToolChip(AnnotationTool.FORMS, "Forms", "editor_forms_button"),
+    DirectEditToolChip(AnnotationTool.ERASER, "Eraser", "editor_eraser_button")
+)
+
+@Composable
+private fun EditingFloatingToolbar(
+    activeTool: AnnotationTool,
+    onSelectTool: (AnnotationTool) -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = bentoCardColor(),
+        contentColor = cs.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, cs.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            DIRECT_EDIT_TOOLS.forEach { chip ->
+                val selected = activeTool == chip.tool
+                val interactionSource = remember { MutableInteractionSource() }
+                val bg by animateColorAsState(
+                    targetValue = if (selected) cs.primary else cs.surfaceContainer,
+                    animationSpec = tween(180),
+                    label = "edit_chip_bg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (selected) cs.onPrimary else cs.onSurface,
+                    animationSpec = tween(180),
+                    label = "edit_chip_fg"
+                )
+                Surface(
+                    onClick = { onSelectTool(chip.tool) },
+                    interactionSource = interactionSource,
+                    shape = CircleShape,
+                    color = bg,
+                    contentColor = fg,
+                    modifier = Modifier
+                        .bentoPressScale(interactionSource, pressedScale = 0.94f)
+                        .minimumInteractiveComponentSize()
+                        .testTag(chip.tag)
+                ) {
+                    Text(
+                        text = chip.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -1057,112 +1495,3 @@ private fun ReadingFloatingPill(
     }
 }
 
-@Composable
-private fun EditingFloatingToolbar(
-    activeTool: AnnotationTool,
-    canUndo: Boolean,
-    canRedo: Boolean,
-    onSelectTool: (AnnotationTool) -> Unit,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onSaveCopy: () -> Unit,
-    onDone: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 4.dp,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            IconButton(
-                onClick = { onSelectTool(AnnotationTool.PEN) },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_pen_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Edit,
-                    contentDescription = stringResource(R.string.editor_pen),
-                    tint = if (activeTool == AnnotationTool.PEN) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(
-                onClick = { onSelectTool(AnnotationTool.HIGHLIGHTER) },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_highlighter_button")
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_highlighter),
-                    contentDescription = stringResource(R.string.editor_highlighter),
-                    tint = if (activeTool == AnnotationTool.HIGHLIGHTER) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(
-                onClick = { onSelectTool(AnnotationTool.ERASER) },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_eraser_button")
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_eraser),
-                    contentDescription = stringResource(R.string.editor_eraser),
-                    tint = if (activeTool == AnnotationTool.ERASER) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(
-                onClick = onUndo,
-                enabled = canUndo,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_undo_button")
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_undo),
-                    contentDescription = stringResource(R.string.editor_undo)
-                )
-            }
-            IconButton(
-                onClick = onRedo,
-                enabled = canRedo,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_redo_button")
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_redo),
-                    contentDescription = stringResource(R.string.editor_redo)
-                )
-            }
-            IconButton(
-                onClick = onSaveCopy,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_save_copy_button")
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_save),
-                    contentDescription = stringResource(R.string.action_save_copy)
-                )
-            }
-            TextButton(
-                onClick = onDone,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("editor_done_button")
-            ) {
-                Text(stringResource(R.string.editor_done))
-            }
-        }
-    }
-}

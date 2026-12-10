@@ -2,6 +2,9 @@ package com.example.paperleaf.ui.viewer
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -60,6 +63,9 @@ import com.example.paperleaf.data.PageColorFilter
 import com.example.paperleaf.data.PageFitMode
 import com.example.paperleaf.data.ReadingMode
 import com.example.paperleaf.pdf.PdfPageSize
+import com.example.paperleaf.ui.components.BentoPageShimmerPlaceholder
+import com.example.ui.theme.BentoDarkSecondary
+import com.example.ui.theme.BentoIndigo
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -140,12 +146,15 @@ fun NativePdfScrollCanvas(
     readingMode: ReadingMode = ReadingMode.CONTINUOUS_VERTICAL,
     pageColorFilter: PageColorFilter = PageColorFilter.ORIGINAL,
     reflowFontScale: Float = 1.0f,
+    reflowLineSpacing: Float = 1.55f,
+    draftVersion: Int = 0,
     getPageSize: suspend (Int) -> PdfPageSize?,
     renderPage: suspend (Int, Int) -> Bitmap?,
     extractPageText: suspend (Int) -> String = { "" },
     onCurrentPageChanged: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onJumpHandled: () -> Unit,
+    onPrefetchAdjacent: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val composeColorFilter = remember(pageColorFilter) {
@@ -166,16 +175,19 @@ fun NativePdfScrollCanvas(
     when (readingMode) {
         ReadingMode.CONTINUOUS_VERTICAL -> ContinuousVerticalCanvas(
             pageCount = pageCount,
+            initialPage = currentPageIndex,
             targetPageToJump = targetPageToJump,
             pageFitMode = pageFitMode,
             canvasBackground = canvasBackground,
             pageCardColor = pageCardColor,
             colorFilter = composeColorFilter,
+            draftVersion = draftVersion,
             getPageSize = getPageSize,
             renderPage = renderPage,
             onCurrentPageChanged = onCurrentPageChanged,
             onToggleChrome = onToggleChrome,
             onJumpHandled = onJumpHandled,
+            onPrefetchAdjacent = onPrefetchAdjacent,
             modifier = modifier
         )
 
@@ -186,11 +198,13 @@ fun NativePdfScrollCanvas(
             canvasBackground = canvasBackground,
             pageCardColor = pageCardColor,
             colorFilter = composeColorFilter,
+            draftVersion = draftVersion,
             getPageSize = getPageSize,
             renderPage = renderPage,
             onCurrentPageChanged = onCurrentPageChanged,
             onToggleChrome = onToggleChrome,
             onJumpHandled = onJumpHandled,
+            onPrefetchAdjacent = onPrefetchAdjacent,
             modifier = modifier
         )
 
@@ -201,11 +215,13 @@ fun NativePdfScrollCanvas(
             canvasBackground = canvasBackground,
             pageCardColor = pageCardColor,
             colorFilter = composeColorFilter,
+            draftVersion = draftVersion,
             getPageSize = getPageSize,
             renderPage = renderPage,
             onCurrentPageChanged = onCurrentPageChanged,
             onToggleChrome = onToggleChrome,
             onJumpHandled = onJumpHandled,
+            onPrefetchAdjacent = onPrefetchAdjacent,
             modifier = modifier
         )
 
@@ -215,6 +231,7 @@ fun NativePdfScrollCanvas(
             targetPageToJump = targetPageToJump,
             pageColorFilter = pageColorFilter,
             fontScale = reflowFontScale,
+            lineSpacingMultiplier = reflowLineSpacing,
             extractPageText = extractPageText,
             onCurrentPageChanged = onCurrentPageChanged,
             onToggleChrome = onToggleChrome,
@@ -227,19 +244,24 @@ fun NativePdfScrollCanvas(
 @Composable
 private fun ContinuousVerticalCanvas(
     pageCount: Int,
+    initialPage: Int,
     targetPageToJump: Int?,
     pageFitMode: PageFitMode,
     canvasBackground: Color,
     pageCardColor: Color,
     colorFilter: ColorFilter?,
+    draftVersion: Int,
     getPageSize: suspend (Int) -> PdfPageSize?,
     renderPage: suspend (Int, Int) -> Bitmap?,
     onCurrentPageChanged: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onJumpHandled: () -> Unit,
+    onPrefetchAdjacent: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val listState: LazyListState = rememberLazyListState()
+    val listState: LazyListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    )
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
 
@@ -310,6 +332,12 @@ private fun ContinuousVerticalCanvas(
             (baseWidthPx * factor).roundToInt().coerceIn(320, 2048)
         }
 
+        LaunchedEffect(currentVisiblePage, effectiveRenderWidthPx, draftVersion, pageCount) {
+            if (pageCount > 1) {
+                onPrefetchAdjacent(currentVisiblePage.coerceIn(0, pageCount - 1), effectiveRenderWidthPx)
+            }
+        }
+
         val horizontalPadding = if (pageFitMode == PageFitMode.FIT_PAGE) 20.dp else 8.dp
 
         LazyColumn(
@@ -329,10 +357,15 @@ private fun ContinuousVerticalCanvas(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(count = pageCount, key = { pageIndex -> pageIndex }) { pageIndex ->
+            items(
+                count = pageCount,
+                key = { pageIndex -> pageIndex },
+                contentType = { "pdf_page" }
+            ) { pageIndex ->
                 LazyPdfPageCard(
                     pageIndex = pageIndex,
                     targetWidthPx = effectiveRenderWidthPx,
+                    draftVersion = draftVersion,
                     cardColor = pageCardColor,
                     colorFilter = colorFilter,
                     getPageSize = getPageSize,
@@ -351,11 +384,13 @@ private fun SinglePageHorizontalCanvas(
     canvasBackground: Color,
     pageCardColor: Color,
     colorFilter: ColorFilter?,
+    draftVersion: Int,
     getPageSize: suspend (Int) -> PdfPageSize?,
     renderPage: suspend (Int, Int) -> Bitmap?,
     onCurrentPageChanged: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onJumpHandled: () -> Unit,
+    onPrefetchAdjacent: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val safeCount = pageCount.coerceAtLeast(1)
@@ -393,9 +428,16 @@ private fun SinglePageHorizontalCanvas(
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.roundToInt().coerceIn(320, 2048)
 
+        LaunchedEffect(pagerState.currentPage, widthPx, draftVersion, pageCount) {
+            if (pageCount > 1) {
+                onPrefetchAdjacent(pagerState.currentPage.coerceIn(0, pageCount - 1), widthPx)
+            }
+        }
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 72.dp),
             pageSpacing = 12.dp
         ) { pageIndex ->
@@ -411,6 +453,7 @@ private fun SinglePageHorizontalCanvas(
                 LazyPdfPageCard(
                     pageIndex = pageIndex,
                     targetWidthPx = widthPx,
+                    draftVersion = draftVersion,
                     cardColor = pageCardColor,
                     colorFilter = colorFilter,
                     getPageSize = getPageSize,
@@ -429,11 +472,13 @@ private fun TwoPageSpreadCanvas(
     canvasBackground: Color,
     pageCardColor: Color,
     colorFilter: ColorFilter?,
+    draftVersion: Int,
     getPageSize: suspend (Int) -> PdfPageSize?,
     renderPage: suspend (Int, Int) -> Bitmap?,
     onCurrentPageChanged: (Int) -> Unit,
     onToggleChrome: () -> Unit,
     onJumpHandled: () -> Unit,
+    onPrefetchAdjacent: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spreadCount = ceil(pageCount.coerceAtLeast(1) / 2.0).toInt().coerceAtLeast(1)
@@ -465,9 +510,16 @@ private fun TwoPageSpreadCanvas(
         val density = LocalDensity.current
         val halfWidthPx = (with(density) { maxWidth.toPx() } / 2f).roundToInt().coerceIn(280, 1400)
 
+        LaunchedEffect(pagerState.currentPage, halfWidthPx, draftVersion, pageCount) {
+            if (pageCount > 2) {
+                onPrefetchAdjacent((pagerState.currentPage * 2 + 1).coerceIn(0, pageCount - 1), halfWidthPx)
+            }
+        }
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 72.dp),
             pageSpacing = 16.dp
         ) { spreadIndex ->
@@ -482,6 +534,7 @@ private fun TwoPageSpreadCanvas(
                     LazyPdfPageCard(
                         pageIndex = leftPage,
                         targetWidthPx = halfWidthPx,
+                        draftVersion = draftVersion,
                         cardColor = pageCardColor,
                         colorFilter = colorFilter,
                         getPageSize = getPageSize,
@@ -493,6 +546,7 @@ private fun TwoPageSpreadCanvas(
                         LazyPdfPageCard(
                             pageIndex = rightPage,
                             targetWidthPx = halfWidthPx,
+                            draftVersion = draftVersion,
                             cardColor = pageCardColor,
                             colorFilter = colorFilter,
                             getPageSize = getPageSize,
@@ -514,6 +568,7 @@ private fun ReflowReaderCanvas(
     targetPageToJump: Int?,
     pageColorFilter: PageColorFilter,
     fontScale: Float,
+    lineSpacingMultiplier: Float,
     extractPageText: suspend (Int) -> String,
     onCurrentPageChanged: (Int) -> Unit,
     onToggleChrome: () -> Unit,
@@ -577,7 +632,10 @@ private fun ReflowReaderCanvas(
             Spacer(modifier = Modifier.height(14.dp))
             val loaded = text
             if (loaded == null) {
-                CircularProgressIndicator(strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    color = textColor,
+                    strokeWidth = 2.dp
+                )
             } else if (loaded.isBlank()) {
                 Text(
                     text = "No embedded text detected on page ${pageIndex + 1}. Run Tools → Offline OCR to make scanned pages reflowable and searchable.",
@@ -590,7 +648,7 @@ private fun ReflowReaderCanvas(
                         text = loaded,
                         color = textColor,
                         fontSize = (16f * fontScale).sp,
-                        lineHeight = (25f * fontScale).sp
+                        lineHeight = (16f * fontScale * lineSpacingMultiplier).sp
                     )
                 }
             }
@@ -602,6 +660,7 @@ private fun ReflowReaderCanvas(
 private fun LazyPdfPageCard(
     pageIndex: Int,
     targetWidthPx: Int,
+    draftVersion: Int = 0,
     cardColor: Color,
     colorFilter: ColorFilter?,
     getPageSize: suspend (Int) -> PdfPageSize?,
@@ -609,20 +668,32 @@ private fun LazyPdfPageCard(
 ) {
     var aspectRatio by remember(pageIndex) { mutableFloatStateOf(0.707f) }
     var bitmap by remember(pageIndex) { mutableStateOf<Bitmap?>(null) }
-    var isLoading by remember(pageIndex, targetWidthPx) { mutableStateOf(true) }
+    var isLoading by remember(pageIndex, draftVersion) { mutableStateOf(true) }
 
-    LaunchedEffect(pageIndex, targetWidthPx) {
-        isLoading = true
+    LaunchedEffect(pageIndex, targetWidthPx, draftVersion) {
+        if (bitmap == null || bitmap?.isRecycled == true) {
+            isLoading = true
+        }
         val size = getPageSize(pageIndex)
         if (size != null && size.widthPoints > 0 && size.heightPoints > 0) {
             aspectRatio = (size.widthPoints.toFloat() / size.heightPoints.toFloat())
                 .coerceIn(0.35f, 2.8f)
         }
-        bitmap = renderPage(pageIndex, targetWidthPx)
+        val rendered = renderPage(pageIndex, targetWidthPx)
+        if (rendered != null && !rendered.isRecycled) {
+            bitmap = rendered
+        }
         isLoading = false
     }
 
     val isDarkCard = cardColor.red < 0.25f && cardColor.green < 0.25f && cardColor.blue < 0.25f
+    val isSepiaCard = !isDarkCard && cardColor.blue < 0.92f
+    val cardBorderColor = if (isDarkCard) Color(0xFF34343D) else Color(0xFFD4D4DC)
+    val pageAlpha = animateFloatAsState(
+        targetValue = if (bitmap != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 110),
+        label = "pdf_page_fade_in"
+    )
 
     Surface(
         modifier = Modifier
@@ -630,6 +701,7 @@ private fun LazyPdfPageCard(
             .aspectRatio(aspectRatio),
         shape = RoundedCornerShape(4.dp),
         color = cardColor,
+        border = BorderStroke(1.dp, cardBorderColor),
         shadowElevation = 2.dp
     ) {
         Box(
@@ -643,18 +715,21 @@ private fun LazyPdfPageCard(
                     contentDescription = "PDF page ${pageIndex + 1}",
                     contentScale = ContentScale.Fit,
                     colorFilter = colorFilter,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = pageAlpha.value }
                 )
             } else if (isLoading) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.padding(16.dp)
+                BentoPageShimmerPlaceholder(
+                    pageNumber = pageIndex + 1,
+                    isDarkPaper = isDarkCard,
+                    isSepiaPaper = isSepiaCard
                 )
             } else {
                 Text(
                     text = "Page ${pageIndex + 1}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDarkCard) Color(0xFFD0D5D2) else Color.DarkGray
+                    color = if (isDarkCard) Color(0xFFD0D5D2) else Color(0xFF4A4A54)
                 )
             }
         }

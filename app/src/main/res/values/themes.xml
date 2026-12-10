@@ -6,6 +6,8 @@
         <item name="colorOnPrimary">@color/paperleaf_on_primary</item>
         <item name="colorPrimaryContainer">@color/paperleaf_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/paperleaf_on_primary_container</item>
+        <item name="colorSecondary">@color/paperleaf_secondary</item>
+        <item name="colorOnSecondary">@color/paperleaf_on_secondary</item>
         <item name="colorSurface">@color/paperleaf_surface</item>
         <item name="colorOnSurface">@color/paperleaf_on_surface</item>
         <item name="android:windowBackground">@color/paperleaf_surface</item>

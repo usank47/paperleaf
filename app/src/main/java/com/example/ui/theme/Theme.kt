@@ -4,89 +4,119 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.paperleaf.data.ThemeMode
 
-private val LightColorScheme = lightColorScheme(
-    primary = ForestGreenPrimary,
-    onPrimary = ForestGreenOnPrimary,
-    primaryContainer = ForestGreenPrimaryContainer,
-    onPrimaryContainer = ForestGreenOnPrimaryContainer,
-    secondary = ForestSecondary,
-    onSecondary = ForestOnSecondary,
-    secondaryContainer = ForestSecondaryContainer,
-    onSecondaryContainer = ForestOnSecondaryContainer,
-    tertiary = ForestTertiary,
-    onTertiary = ForestOnTertiary,
-    tertiaryContainer = ForestTertiaryContainer,
-    onTertiaryContainer = ForestOnTertiaryContainer,
-    background = LightBackground,
-    onBackground = LightOnSurface,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceContainerHigh,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    surfaceTint = ForestGreenPrimary,
-    surfaceContainerLowest = LightSurfaceContainerLowest,
-    surfaceContainerLow = LightSurfaceContainerLow,
-    surfaceContainer = LightSurfaceContainer,
-    surfaceContainerHigh = LightSurfaceContainerHigh,
-    surfaceContainerHighest = LightSurfaceContainerHighest,
-    inverseSurface = LightInverseSurface,
-    inverseOnSurface = LightInverseOnSurface,
-    inversePrimary = DarkForestPrimary,
-    outline = LightOutline,
-    outlineVariant = LightOutlineVariant,
+val LightBentoInkColorScheme = lightColorScheme(
+    primary = BentoLightPrimary,
+    onPrimary = BentoLightOnPrimary,
+    primaryContainer = BentoLightPrimaryContainer,
+    onPrimaryContainer = BentoLightOnPrimaryContainer,
+    secondary = BentoLightSecondary,
+    onSecondary = BentoLightOnSecondary,
+    secondaryContainer = BentoLightSecondaryContainer,
+    onSecondaryContainer = BentoLightOnSecondaryContainer,
+    tertiary = BentoLightTertiary,
+    onTertiary = BentoLightOnTertiary,
+    tertiaryContainer = BentoLightTertiaryContainer,
+    onTertiaryContainer = BentoLightOnTertiaryContainer,
+    background = BentoLightBackground,
+    onBackground = BentoLightOnSurface,
+    surface = BentoLightSurface,
+    onSurface = BentoLightOnSurface,
+    surfaceVariant = BentoLightSurfaceContainer,
+    onSurfaceVariant = BentoLightOnSurfaceVariant,
+    surfaceTint = BentoLightPrimary,
+    surfaceContainerLowest = BentoLightSurfaceContainerLowest,
+    surfaceContainerLow = BentoLightSurfaceContainerLow,
+    surfaceContainer = BentoLightSurfaceContainer,
+    surfaceContainerHigh = BentoLightSurfaceContainerHigh,
+    surfaceContainerHighest = BentoLightSurfaceContainerHighest,
+    inverseSurface = BentoLightInverseSurface,
+    inverseOnSurface = BentoLightInverseOnSurface,
+    inversePrimary = BentoDarkPrimary,
+    outline = BentoLightOutline,
+    outlineVariant = BentoLightOutlineVariant,
     scrim = Color.Black,
-    error = LightError,
-    onError = LightOnError,
-    errorContainer = LightErrorContainer,
-    onErrorContainer = LightOnErrorContainer
+    error = BentoLightError,
+    onError = BentoLightOnError,
+    errorContainer = BentoLightErrorContainer,
+    onErrorContainer = BentoLightOnErrorContainer
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = DarkForestPrimary,
-    onPrimary = DarkForestOnPrimary,
-    primaryContainer = DarkForestPrimaryContainer,
-    onPrimaryContainer = DarkForestOnPrimaryContainer,
-    secondary = DarkForestSecondary,
-    onSecondary = DarkForestOnSecondary,
-    secondaryContainer = DarkForestSecondaryContainer,
-    onSecondaryContainer = DarkForestOnSecondaryContainer,
-    tertiary = DarkForestTertiary,
-    onTertiary = DarkForestOnTertiary,
-    tertiaryContainer = DarkForestTertiaryContainer,
-    onTertiaryContainer = DarkForestOnTertiaryContainer,
-    background = DarkBackground,
-    onBackground = DarkOnSurface,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceContainerHigh,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceTint = DarkForestPrimary,
-    surfaceContainerLowest = DarkSurfaceContainerLowest,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceContainerHighest,
-    inverseSurface = DarkInverseSurface,
-    inverseOnSurface = DarkInverseOnSurface,
-    inversePrimary = ForestGreenPrimary,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
+val DarkBentoInkColorScheme = darkColorScheme(
+    primary = BentoDarkPrimary,
+    onPrimary = BentoDarkOnPrimary,
+    primaryContainer = BentoDarkPrimaryContainer,
+    onPrimaryContainer = BentoDarkOnPrimaryContainer,
+    secondary = BentoDarkSecondary,
+    onSecondary = BentoDarkOnSecondary,
+    secondaryContainer = BentoDarkSecondaryContainer,
+    onSecondaryContainer = BentoDarkOnSecondaryContainer,
+    tertiary = BentoDarkTertiary,
+    onTertiary = BentoDarkOnTertiary,
+    tertiaryContainer = BentoDarkTertiaryContainer,
+    onTertiaryContainer = BentoDarkOnTertiaryContainer,
+    background = BentoDarkBackground,
+    onBackground = BentoDarkOnSurface,
+    surface = BentoDarkSurface,
+    onSurface = BentoDarkOnSurface,
+    surfaceVariant = BentoDarkSurfaceContainer,
+    onSurfaceVariant = BentoDarkOnSurfaceVariant,
+    surfaceTint = BentoDarkPrimary,
+    surfaceContainerLowest = BentoDarkSurfaceContainerLowest,
+    surfaceContainerLow = BentoDarkSurfaceContainerLow,
+    surfaceContainer = BentoDarkSurfaceContainer,
+    surfaceContainerHigh = BentoDarkSurfaceContainerHigh,
+    surfaceContainerHighest = BentoDarkSurfaceContainerHighest,
+    inverseSurface = BentoDarkInverseSurface,
+    inverseOnSurface = BentoDarkInverseOnSurface,
+    inversePrimary = BentoLightPrimary,
+    outline = BentoDarkOutline,
+    outlineVariant = BentoDarkOutlineVariant,
     scrim = Color.Black,
-    error = DarkError,
-    onError = DarkOnError,
-    errorContainer = DarkErrorContainer,
-    onErrorContainer = DarkOnErrorContainer
+    error = BentoDarkError,
+    onError = BentoDarkOnError,
+    errorContainer = BentoDarkErrorContainer,
+    onErrorContainer = BentoDarkOnErrorContainer
 )
+
+val BentoShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(22.dp)
+)
+
+val LocalPaperleafDarkTheme = staticCompositionLocalOf { false }
+
+/**
+ * Crisp bento card surface color:
+ * - Light mode: pure white (#FFFFFF) over alabaster canvas (#F5F5F7)
+ * - Dark mode: elevated zinc (#18181B) over deep ink canvas (#0E0F12)
+ */
+@Composable
+fun bentoCardColor(colorScheme: ColorScheme = MaterialTheme.colorScheme): Color {
+    return if (LocalPaperleafDarkTheme.current) {
+        colorScheme.surfaceContainerLow
+    } else {
+        colorScheme.surfaceContainerLowest
+    }
+}
 
 @Composable
 fun PaperleafTheme(
@@ -109,11 +139,14 @@ fun PaperleafTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = PaperleafTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalPaperleafDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkBentoInkColorScheme else LightBentoInkColorScheme,
+            typography = PaperleafTypography,
+            shapes = BentoShapes,
+            content = content
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

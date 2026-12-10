@@ -1,0 +1,235 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paperleaf Bento — Tablet Reader</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-indigo': '#5B5CE6',
+        'accent-emerald': '#15803D',
+        'accent-coral': '#DC2626',
+        'light-primary': '#111216',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E4E4E7',
+        'light-on-primary-container': '#111216',
+        'light-secondary': '#5B5CE6',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8E8FF',
+        'light-on-secondary-container': '#24258A',
+        'light-tertiary': '#15803D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DCFCE7',
+        'light-on-tertiary-container': '#14532D',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F5F5F7',
+        'light-on-background': '#111216',
+        'light-surface': '#F5F5F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FAFAFC',
+        'light-surface-container': '#EFEFF2',
+        'light-surface-container-high': '#E4E4E7',
+        'light-on-surface': '#111216',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#71717A',
+        'light-outline-variant': '#E4E4E7',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#111216',
+        'dark-primary-container': '#27272A',
+        'dark-on-primary-container': '#F4F4F5',
+        'dark-secondary': '#A5B4FC',
+        'dark-on-secondary': '#1E1B4B',
+        'dark-secondary-container': '#312E81',
+        'dark-on-secondary-container': '#E0E7FF',
+        'dark-tertiary': '#86EFAC',
+        'dark-on-tertiary': '#052E16',
+        'dark-tertiary-container': '#14532D',
+        'dark-on-tertiary-container': '#DCFCE7',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0E0F12',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0E0F12',
+        'dark-surface-container-lowest': '#09090B',
+        'dark-surface-container-low': '#18181B',
+        'dark-surface-container': '#1F1F23',
+        'dark-surface-container-high': '#27272A',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '10px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Spline+Sans+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full max-w-[1280px] mx-auto bg-light-surface p-lg flex gap-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Bento Navigation Rail -->
+    <nav aria-label="Tablet navigation rail" class="w-[84px] shrink-0 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant py-lg flex flex-col items-center justify-between">
+      <div class="flex flex-col items-center gap-md">
+        <a href="../alt-bento-home/AltBentoHome.html" aria-label="Library" class="w-12 h-12 rounded-full bg-light-surface-container flex items-center justify-center text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+        </a>
+        <a href="../alt-bento-tablet-reader/AltBentoTabletReader.html" aria-current="page" aria-label="Reader" class="w-12 h-12 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+        </a>
+        <a href="../alt-bento-tablet-edit/AltBentoTabletEdit.html" aria-label="Edit PDF" class="w-12 h-12 rounded-full bg-light-surface-container flex items-center justify-center text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">edit_note</span>
+        </a>
+        <a href="../alt-bento-tablet-organizer/AltBentoTabletOrganizer.html" aria-label="Organize pages" class="w-12 h-12 rounded-full bg-light-surface-container flex items-center justify-center text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">grid_view</span>
+        </a>
+      </div>
+
+      <a href="../alt-bento-settings/AltBentoSettings.html" aria-label="Settings" class="w-12 h-12 rounded-full bg-light-surface-container flex items-center justify-center text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">settings</span>
+      </a>
+    </nav>
+
+    <!-- Collapsible Outline & Thumbnails Sidebar -->
+    <aside aria-label="Document outline and thumbnails" class="w-[260px] shrink-0 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-lg flex flex-col gap-md">
+      <div class="flex items-center justify-between">
+        <h2 class="font-title text-title-sm">Outline</h2>
+        <span class="font-mono text-mono-md text-light-on-surface-variant">64 pp</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-xs rounded-full bg-light-surface-container p-xs">
+        <button type="button" class="min-h-[40px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md">Outline</button>
+        <button type="button" class="min-h-[40px] rounded-full font-label text-label-md text-light-on-surface-variant">Pages</button>
+      </div>
+
+      <ul class="flex flex-col gap-xs">
+        <li>
+          <a href="#" class="min-h-[44px] px-md rounded-md flex items-center justify-between text-body-sm text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span>1. Coastal Habitats</span>
+            <span class="font-mono text-mono-md">04</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[44px] px-md rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-between font-label text-label-md">
+            <span>4. Pacific Ferns</span>
+            <span class="font-mono text-mono-md">18</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[44px] px-md rounded-md flex items-center justify-between text-body-sm text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span>5. Conifer Bark</span>
+            <span class="font-mono text-mono-md">31</span>
+          </a>
+        </li>
+      </ul>
+    </aside>
+
+    <!-- Main Reader Bento Workspace -->
+    <div class="flex-1 flex flex-col gap-md min-w-0">
+      <header class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant px-lg py-md flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <h1 class="font-headline text-headline-md truncate">Field Botany Guide.pdf</h1>
+          <span class="px-sm py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-mono text-mono-md">Page 18 / 64</span>
+        </div>
+
+        <div class="flex items-center gap-sm">
+          <div class="rounded-full bg-light-surface-container-low border border-light-outline-variant px-md py-xs flex items-center gap-xs">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">search</span>
+            <span class="font-body text-body-sm">rhizome</span>
+            <span class="font-mono text-mono-md text-light-secondary">2/5</span>
+          </div>
+          <a href="../alt-bento-save/AltBentoSave.html" class="min-h-[44px] px-lg rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-md">Save Copy</a>
+        </div>
+      </header>
+
+      <main class="flex-1 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-2xl flex flex-col gap-lg">
+        <div class="flex items-center justify-between border-b border-light-outline-variant pb-sm font-mono text-mono-md text-light-on-surface-variant">
+          <span>CHAPTER 4 · PACIFIC FERNS</span>
+          <span>PAGE 18</span>
+        </div>
+
+        <h2 class="font-headline text-display-lg">Polystichum munitum (Sword Fern)</h2>
+
+        <p class="font-body text-body-lg leading-relaxed max-w-prose">
+          Common across moist coastal forests from Alaska to California, the western sword fern forms dense evergreen rosettes from a stout, woody
+          <mark class="bg-light-secondary-container text-light-on-secondary-container px-1 rounded-xs">rhizome</mark>
+          covered in reddish-brown scales. Fronds measure 50 to 150 cm in length and persist through winter.
+        </p>
+
+        <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-lg flex items-center justify-between gap-md">
+          <div class="flex items-center gap-md">
+            <span class="material-symbols-outlined text-light-secondary text-[22px]" aria-hidden="true">sticky_note_2</span>
+            <div>
+              <span class="font-title text-title-sm block">Field Note · Page 18</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Verify specimen photo on trail 3 before exporting handout.</span>
+            </div>
+          </div>
+          <span class="font-mono text-mono-md text-light-on-surface-variant">Offline edit</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

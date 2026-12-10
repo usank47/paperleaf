@@ -7,11 +7,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.lifecycle.lifecycleScope
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfWriteHandle
 import androidx.pdf.ink.EditablePdfViewerFragment
 import java.io.File
+import kotlinx.coroutines.cancelChildren
 
 /**
  * Paperleaf host subclass of AndroidX [EditablePdfViewerFragment] (1.0.0-beta01).
@@ -53,6 +55,7 @@ class PaperleafEditablePdfFragment : EditablePdfViewerFragment() {
             super.onViewCreated(view, savedInstanceState)
         } catch (t: Throwable) {
             initializationFailed = true
+            runCatching { viewLifecycleOwner.lifecycleScope.coroutineContext.cancelChildren() }
             onDocumentLoadErrorCallback?.invoke(t)
         }
     }

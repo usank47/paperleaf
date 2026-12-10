@@ -253,18 +253,24 @@ class ToolsVM(
         }
     }
 
-    fun runOfflineOcr(source: Uri, destination: Uri, password: String?) {
-        launchTool("Running offline on-device OCR…") {
+    fun runOfflineOcr(
+        source: Uri,
+        destination: Uri,
+        password: String?,
+        languageOption: com.example.paperleaf.pdf.OcrLanguageOption = com.example.paperleaf.pdf.OcrLanguageOption.LATIN_BUNDLED
+    ) {
+        launchTool("Running offline on-device OCR (${languageOption.displayName})…") {
             ocrProcessor.makeSearchablePdf(
                 source = source,
                 destination = destination,
-                password = password
+                password = password,
+                languageOption = languageOption
             ) { done, total ->
                 _state.update { it.copy(busyLabel = "Running offline OCR: page $done / $total…") }
             }.fold(
                 onSuccess = { summary ->
                     finishSuccess(
-                        "Offline OCR finished: embedded ${summary.linesRecognized} searchable text line(s) across ${summary.pagesProcessed} page(s).",
+                        "Offline OCR finished (${summary.languageOption.displayName}): embedded ${summary.linesRecognized} searchable text line(s) across ${summary.pagesProcessed} page(s).",
                         summary.destinationUri
                     )
                 },

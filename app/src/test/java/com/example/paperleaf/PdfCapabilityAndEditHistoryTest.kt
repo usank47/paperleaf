@@ -27,15 +27,18 @@ class PdfCapabilityAndEditHistoryTest {
         assertTrue("Offline PDFBox page organizer works on API 28", api28.canOrganizePages)
         assertTrue("Offline OCR works on API 28", api28.canOcr)
         assertTrue("Offline content editor works on API 28", api28.canEditContent)
-        assertFalse("Ink annotation still requires AndroidX S-Ext 13+", api28.canAnnotate)
+        assertTrue("Offline PDFBox annotations work on API 28", api28.canAnnotate)
+        assertTrue("Offline PDFBox AcroForm filling works on API 28", api28.canFillForms)
+        assertFalse("AndroidX Ink canvas still requires AndroidX S-Ext 13+", api28.hasAndroidXInkCanvas)
 
         val api31Ext12 = PdfCapabilityDetector.detectFor(
             sdkInt = Build.VERSION_CODES.S,
             sExtensionVersion = 12
         )
         assertEquals(PdfBackend.NATIVE_RENDERER, api31Ext12.backend)
-        assertFalse(api31Ext12.canAnnotate)
-        assertFalse(api31Ext12.canFillForms)
+        assertTrue(api31Ext12.canAnnotate)
+        assertTrue(api31Ext12.canFillForms)
+        assertFalse(api31Ext12.hasAndroidXInkCanvas)
     }
 
     @Test

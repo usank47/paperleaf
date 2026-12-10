@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.paperleaf.data.PageColorFilter
@@ -71,8 +72,8 @@ fun ViewerTabStrip(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .fillMaxWidth()
             .testTag("viewer_tab_strip")
@@ -89,13 +90,18 @@ fun ViewerTabStrip(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        MaterialTheme.colorScheme.secondaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    contentColor = if (isSelected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
                     },
                     border = BorderStroke(
                         1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
                     ),
                     modifier = Modifier
                         .clickable { onSelectTab(tab.id) }
@@ -109,7 +115,7 @@ fun ViewerTabStrip(
                             text = tab.displayName,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                                MaterialTheme.colorScheme.onSecondaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
@@ -164,6 +170,7 @@ fun SplitCompareHeaderBar(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = modifier
             .fillMaxWidth()
             .testTag("split_compare_header")
@@ -209,17 +216,25 @@ fun ReadingDisplayBottomSheet(
     readingMode: ReadingMode,
     pageColorFilter: PageColorFilter,
     reflowFontScale: Float,
+    reflowLineSpacing: Float = 1.55f,
     readAloudState: ReadAloudState,
     onReadingModeChange: (ReadingMode) -> Unit,
     onPageColorFilterChange: (PageColorFilter) -> Unit,
     onReflowFontScaleChange: (Float) -> Unit,
+    onReflowLineSpacingChange: (Float) -> Unit = {},
+    onResetReflowTypography: () -> Unit = {},
     onToggleReadAloud: () -> Unit,
     onReadAloudRateChange: (Float) -> Unit,
+    onSelectReadAloudVoice: (String) -> Unit = {},
     onPrintPdf: () -> Unit,
     onOpenCopyTextSheet: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -274,6 +289,28 @@ fun ReadingDisplayBottomSheet(
                         valueRange = 0.8f..2.2f,
                         modifier = Modifier.weight(1f)
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Line spacing (${"%.2f".format(reflowLineSpacing)}x)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.width(170.dp)
+                    )
+                    Slider(
+                        value = reflowLineSpacing,
+                        onValueChange = onReflowLineSpacingChange,
+                        valueRange = 1.15f..2.2f,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                TextButton(
+                    onClick = onResetReflowTypography,
+                    modifier = Modifier.testTag("reflow_reset_typography_button")
+                ) {
+                    Text("Reset Reflow Typography")
                 }
             }
 
@@ -339,6 +376,22 @@ fun ReadingDisplayBottomSheet(
                     )
                 }
             }
+            if (readAloudState.availableOfflineVoices.isNotEmpty()) {
+                Text(
+                    text = "Installed offline voices",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    readAloudState.availableOfflineVoices.take(8).forEach { voice ->
+                        FilterChip(
+                            selected = readAloudState.selectedVoiceName == voice.name,
+                            onClick = { onSelectReadAloudVoice(voice.name) },
+                            label = { Text(voice.displayLabel) }
+                        )
+                    }
+                }
+            }
             readAloudState.statusMessage?.let { msg ->
                 Text(
                     text = msg,
@@ -398,7 +451,11 @@ fun PageTextCopySheet(
         pageText = extractPageText(pageIndex)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

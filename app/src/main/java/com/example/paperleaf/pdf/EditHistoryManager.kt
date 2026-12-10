@@ -7,8 +7,19 @@ import kotlinx.coroutines.flow.update
 
 enum class AnnotationTool {
     NONE,
+    SELECT,
     PEN,
     HIGHLIGHTER,
+    UNDERLINE,
+    STRIKEOUT,
+    SHAPE_ARROW,
+    SHAPE_RECT,
+    SHAPE_CIRCLE,
+    STICKY_NOTE,
+    FREE_TEXT,
+    EDIT_TEXT,
+    EDIT_IMAGE,
+    FORMS,
     ERASER
 }
 
@@ -17,7 +28,8 @@ data class EditHistoryState(
     val undoDepth: Int = 0,
     val redoDepth: Int = 0,
     val isDirty: Boolean = false,
-    val draftAppliedPendingFileSave: Boolean = false
+    val draftAppliedPendingFileSave: Boolean = false,
+    val lastActionLabel: String? = null
 ) {
     val canUndo: Boolean get() = undoDepth > 0
     val canRedo: Boolean get() = redoDepth > 0
@@ -39,12 +51,24 @@ class EditHistoryManager {
         _state.update { it.copy(activeTool = tool) }
     }
 
-    fun recordEdit() {
+    fun recordEdit(label: String? = null) {
         _state.update { current ->
             current.copy(
                 undoDepth = current.undoDepth + 1,
                 redoDepth = 0,
-                isDirty = true
+                isDirty = true,
+                lastActionLabel = label
+            )
+        }
+    }
+
+    fun syncFromDraft(snapshot: DraftStateSnapshot) {
+        _state.update { current ->
+            current.copy(
+                undoDepth = snapshot.undoDepth,
+                redoDepth = snapshot.redoDepth,
+                isDirty = snapshot.isDirty || current.draftAppliedPendingFileSave,
+                lastActionLabel = snapshot.lastActionLabel
             )
         }
     }

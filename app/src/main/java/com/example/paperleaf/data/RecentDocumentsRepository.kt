@@ -23,12 +23,14 @@ data class RecentDocument(
     val lastOpenedEpochMs: Long,
     val lastPageIndex: Int = 0,
     val scrollOffsetFraction: Float = 0f,
-    val hasPersistedGrant: Boolean = false
+    val hasPersistedGrant: Boolean = false,
+    val isStarred: Boolean = false
 )
 
 /**
- * Stores lightweight recent-document metadata and persistable SAF URIs locally in DataStore.
- * Never copies PDF contents into app-private storage.
+ * Stores lightweight recent-document & local star metadata and persistable SAF URIs locally in
+ * DataStore (`CAN-LIB-001`, `CAN-LIB-003`, `CAN-LIB-004`, `CAN-PREF-005`).
+ * Never copies or moves PDF files when starring or removing from recents.
  */
 class RecentDocumentsRepository(
     private val dataStore: DataStore<Preferences>,
@@ -42,6 +44,10 @@ class RecentDocumentsRepository(
             decodeList(prefs[KEY_RECENTS_JSON])
                 .sortedByDescending { it.lastOpenedEpochMs }
         }
+
+    val starred: Flow<List<RecentDocument>> = recents.map { list ->
+        list.filter { it.isStarred }
+    }
 
     suspend fun recordOpen(
         uriString: String,
@@ -63,7 +69,8 @@ class RecentDocumentsRepository(
                 lastOpenedEpochMs = nowEpochMs,
                 lastPageIndex = existing?.lastPageIndex ?: 0,
                 scrollOffsetFraction = existing?.scrollOffsetFraction ?: 0f,
-                hasPersistedGrant = hasPersistedGrant
+                hasPersistedGrant = hasPersistedGrant,
+                isStarred = existing?.isStarred ?: false
             )
             current.add(0, updated)
             val trimmed = current
@@ -88,6 +95,45 @@ class RecentDocumentsRepository(
                         pageCount = pageCount ?: doc.pageCount,
                         scrollOffsetFraction = scrollOffsetFraction.coerceIn(0f, 1f)
                     )
+                } else {
+                    doc
+                }
+            }
+            prefs[KEY_RECENTS_JSON] = json.encodeToString(updated)
+        }
+    }
+
+    /**
+     * Toggles the local star metadata flag without touching or moving the underlying PDF bytes
+     * (`CAN-LIB-003`, `CAN-PREF-005`).
+     */
+    suspend fun toggleStar(uriString: String): Boolean {
+        var newStarred = false
+        dataStore.edit { prefs ->
+            val current = decodeList(prefs[KEY_RECENTS_JSON])
+            val updated = current.map { doc ->
+                if (doc.uriString == uriString) {
+                    newStarred = !doc.isStarred
+                    doc.copy(isStarred = newStarred)
+                } else {
+                    doc
+                }
+            }
+            prefs[KEY_RECENTS_JSON] = json.encodeToString(updated)
+        }
+        return newStarred
+    }
+
+    suspend fun updateRenamedEntry(
+        oldUriString: String,
+        newUriString: String,
+        newDisplayName: String
+    ) {
+        dataStore.edit { prefs ->
+            val current = decodeList(prefs[KEY_RECENTS_JSON])
+            val updated = current.map { doc ->
+                if (doc.uriString == oldUriString) {
+                    doc.copy(uriString = newUriString, displayName = newDisplayName)
                 } else {
                     doc
                 }

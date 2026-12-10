@@ -18,6 +18,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
@@ -139,8 +140,9 @@ private class NativePdfSession(
 ) : PdfDocumentSession {
 
     private val mutex = Mutex()
+    @Volatile
     private var closed = false
-    private val sizeCache = mutableMapOf<Int, PdfPageSize>()
+    private val sizeCache = ConcurrentHashMap<Int, PdfPageSize>()
 
     override val pageCount: Int = renderer.pageCount
 
@@ -155,17 +157,29 @@ private class NativePdfSession(
         return textExtractor?.searchDocument(sourceUri, query, password) ?: flowOf(emptyList())
     }
 
-    override suspend fun getPageSize(pageIndex: Int): PdfPageSize = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            check(!closed) { "PDF session is closed" }
-            require(pageIndex in 0 until pageCount) { "Invalid page index: $pageIndex" }
-            sizeCache.getOrPut(pageIndex) {
+    override suspend fun getOutline(): List<PdfOutlineEntry> {
+        return textExtractor?.extractOutline(sourceUri, password) ?: emptyList()
+    }
+
+    override suspend fun getPageSize(pageIndex: Int): PdfPageSize {
+        require(pageIndex in 0 until pageCount) { "Invalid page index: $pageIndex" }
+        sizeCache[pageIndex]?.let { cached ->
+            if (!closed) return cached
+        }
+        return withContext(Dispatchers.IO) {
+            coroutineContext.ensureActive()
+            mutex.withLock {
+                coroutineContext.ensureActive()
+                check(!closed) { "PDF session is closed" }
+                sizeCache[pageIndex]?.let { return@withLock it }
                 renderer.openPage(pageIndex).use { page ->
-                    PdfPageSize(
+                    val measured = PdfPageSize(
                         pageIndex = pageIndex,
                         widthPoints = page.width.coerceAtLeast(1),
                         heightPoints = page.height.coerceAtLeast(1)
                     )
+                    sizeCache[pageIndex] = measured
+                    measured
                 }
             }
         }
@@ -177,12 +191,21 @@ private class NativePdfSession(
     ): Bitmap = withContext(Dispatchers.IO) {
         coroutineContext.ensureActive()
         mutex.withLock {
+            coroutineContext.ensureActive()
             check(!closed) { "PDF session is closed" }
             require(pageIndex in 0 until pageCount) { "Invalid page index: $pageIndex" }
 
             renderer.openPage(pageIndex).use { page ->
                 val safeWidth = page.width.coerceAtLeast(1)
                 val safeHeight = page.height.coerceAtLeast(1)
+                sizeCache.putIfAbsent(
+                    pageIndex,
+                    PdfPageSize(
+                        pageIndex = pageIndex,
+                        widthPoints = safeWidth,
+                        heightPoints = safeHeight
+                    )
+                )
                 val scale = minOf(
                     targetWidth.coerceIn(1, MAX_BITMAP_DIMENSION).toFloat() / safeWidth,
                     MAX_BITMAP_DIMENSION.toFloat() / safeHeight
